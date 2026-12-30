@@ -50,13 +50,34 @@ export const OpenCodeSettings = makeProviderSettingsSchema(
         },
       }),
     ),
+    deferredProxyModel: Schema.optionalKey(TrimmedString).pipe(
+      Schema.annotateKey({
+        title: "Deferred T3 tools for model",
+        description: "Optional exact provider/model slug for local OpenCode 2.7+ workers. T3 tools remain accessible through tool search and call. Blank keeps eager tools.",
+        providerSettingsForm: { placeholder: "poly-local/qwen4", clearWhenEmpty: "omit" },
+      }),
+    ),
+    deterministicTitleModel: Schema.optionalKey(TrimmedString).pipe(
+      Schema.annotateKey({
+        title: "Deterministic title for model",
+        description: "Optional exact provider/model slug. New local OpenCode 2.7+ sessions use the thread title without a separate model title request.",
+        providerSettingsForm: { placeholder: "poly-local/qwen4", clearWhenEmpty: "omit" },
+      }),
+    ),
+    generationMetricsModel: Schema.optionalKey(TrimmedString).pipe(
+      Schema.annotateKey({
+        title: "Generation metrics model",
+        description: "Optional exact local provider/model slug. Requires the matching OpenCode native timing plugin; no timing is estimated when missing.",
+        providerSettingsForm: { placeholder: "poly-local/qwen4", clearWhenEmpty: "omit" },
+      }),
+    ),
     customModels: Schema.Array(CustomModelSetting).pipe(
       Schema.withDecodingDefault(Effect.succeed([])),
       Schema.annotateKey({ providerSettingsForm: { hidden: true } }),
     ),
   },
   {
-    order: ["binaryPath", "serverUrl", "serverPassword"],
+    order: ["binaryPath", "serverUrl", "serverPassword", "deferredProxyModel", "deterministicTitleModel", "generationMetricsModel"],
   },
 );
 export type OpenCodeSettings = typeof OpenCodeSettings.Type;

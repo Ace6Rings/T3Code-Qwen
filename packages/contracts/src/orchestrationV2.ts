@@ -1570,6 +1570,21 @@ export const OrchestrationV2ContextHandoff = Schema.Struct({
 });
 export type OrchestrationV2ContextHandoff = typeof OrchestrationV2ContextHandoff.Type;
 
+const GenerationTimingNumber = Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0));
+/** Actual native decoder rate from an opted-in provider, never estimated from visible text. */
+export const OrchestrationV2GenerationMetrics = Schema.Struct({
+  decodeTokensPerSecond: GenerationTimingNumber,
+  decodeMs: GenerationTimingNumber,
+  prefillTokensPerSecond: Schema.NullOr(GenerationTimingNumber),
+  prefillMs: Schema.NullOr(GenerationTimingNumber),
+  cachedTokens: Schema.NullOr(NonNegativeInt),
+  promptTokens: Schema.NullOr(NonNegativeInt),
+  apiOutputTokens: Schema.NullOr(NonNegativeInt),
+  requestStartedAt: NonNegativeInt,
+  observedAt: NonNegativeInt,
+});
+export type OrchestrationV2GenerationMetrics = typeof OrchestrationV2GenerationMetrics.Type;
+
 export const OrchestrationV2ProviderTurn = Schema.Struct({
   id: ProviderTurnId,
   providerThreadId: ProviderThreadId,
@@ -1591,6 +1606,7 @@ export const OrchestrationV2ProviderTurn = Schema.Struct({
   completedAt: Schema.NullOr(Schema.DateTimeUtc),
   tokenUsage: Schema.optional(OrchestrationV2ProviderTurnTokenUsage),
   turnTokenUsage: Schema.optional(TurnTokenUsage),
+  generationMetrics: Schema.optional(OrchestrationV2GenerationMetrics),
   /** The model the provider reported running this turn's root agent, which can differ from the requested one. */
   model: Schema.optional(TrimmedNonEmptyString),
   /** True when the provider dropped this turn's request before persisting it to native history. */

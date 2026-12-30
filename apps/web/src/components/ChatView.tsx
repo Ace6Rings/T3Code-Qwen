@@ -784,6 +784,12 @@ export default function ChatView(props: ChatViewProps) {
     serverProjection,
     activeProviderThread,
   );
+  // Do not carry a previous turn or provider's speed into a new request.
+  const activeGenerationMetrics = activeProviderThread === undefined || !serverProjection
+    ? undefined
+    : keptProviderTurns(serverProjection)
+        .filter((turn) => turn.providerThreadId === activeProviderThread.id)
+        .toSorted((a, b) => b.ordinal - a.ordinal)[0]?.generationMetrics;
   const serverConversationRows = useQuietThreadVisibleTurnItemsValue(
     routeThreadDetailRef,
     selectConversationRows,
@@ -4557,6 +4563,7 @@ export default function ChatView(props: ChatViewProps) {
                                 activeThreadId={activeThreadId}
                                 activeThread={activeThread}
                                 activeThreadRuns={serverProjection?.runs ?? EMPTY_RUNS}
+                                generationMetrics={activeGenerationMetrics}
                                 readPromptHistory={readPromptHistoryStable}
                                 forceExpandedOnMobile={
                                   forceExpandedMobileComposer && isDraftHeroState

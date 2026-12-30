@@ -67,7 +67,7 @@ import {
 import type { KeybindingCommand, ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
 import { clampManagedRuntimeMode } from "@t3tools/contracts/managedPolicy";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
-import type { OrchestrationV2Run } from "@t3tools/contracts/orchestrationV2";
+import type { OrchestrationV2Run, OrchestrationV2GenerationMetrics } from "@t3tools/contracts/orchestrationV2";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import type { ServerProvider } from "@t3tools/contracts/server";
@@ -539,6 +539,7 @@ export interface ChatComposerProps {
   activeThreadId: ThreadId | null;
   activeThread: Thread | undefined;
   activeThreadRuns: ReadonlyArray<OrchestrationV2Run>;
+  generationMetrics?: OrchestrationV2GenerationMetrics | undefined;
   readPromptHistory: () => ComposerPromptHistory;
   forceExpandedOnMobile: boolean;
   projectSelectionRequired: boolean;
@@ -5554,6 +5555,15 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   >
                     {composerControls}
                   </div>
+                  {props.generationMetrics !== undefined ? (
+                    <span
+                      data-local-generation-metrics="true"
+                      className="shrink-0 text-xs tabular-nums text-muted-foreground"
+                      title={gt`Last native decode, excluding prefill. Not the current stream rate.`}
+                    >
+                      {gt`${{ rate: props.generationMetrics.decodeTokensPerSecond.toFixed(1) }} tok/s (last)`}
+                    </span>
+                  ) : null}
                   <ComposerFooterPrimaryActions
                     // Stop state belongs to one thread; the composer stays mounted across threads.
                     key={`${environmentId}:${activeThreadId ?? "new"}`}

@@ -306,6 +306,9 @@ const makeReplayAdapter = (
   transcript: ProviderReplayTranscript,
   options?: {
     readonly external?: boolean;
+    readonly deferredProxyModel?: string;
+    readonly deterministicTitleModel?: string;
+    readonly generationMetricsModel?: string;
     readonly processExit?: Effect.Effect<void>;
     readonly beforeResponse?: (path: string) => Effect.Effect<void>;
     readonly onPrompt?: (input: unknown) => void;
@@ -315,7 +318,11 @@ const makeReplayAdapter = (
 ) =>
   Effect.gen(function* () {
     const server = yield* replayServer(transcript, options);
-    return yield* OpenCode2Adapter.make(ProviderInstanceId.make("opencode")).pipe(
+    return yield* OpenCode2Adapter.make(ProviderInstanceId.make("opencode"), {
+      deferredProxyModel: options?.deferredProxyModel,
+      deterministicTitleModel: options?.deterministicTitleModel,
+      generationMetricsModel: options?.generationMetricsModel,
+    }).pipe(
       Effect.provideService(OpenCode2Server.OpenCode2Server, server),
     );
   });
@@ -363,6 +370,9 @@ export const openCode2ReplayAdapter = (
   entries: ReadonlyArray<ProviderReplayEntry>,
   options?: {
     readonly external?: boolean;
+    readonly deferredProxyModel?: string;
+    readonly deterministicTitleModel?: string;
+    readonly generationMetricsModel?: string;
     readonly processExit?: Effect.Effect<void>;
     readonly beforeResponse?: (path: string) => Effect.Effect<void>;
     readonly version?: string;

@@ -50,6 +50,7 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
+import * as Path from "effect/Path";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as TestClock from "effect/testing/TestClock";
@@ -496,7 +497,7 @@ const nativeGoal = (status: "active" | "paused" | "complete") => ({
 
 type ReplayOpts = Parameters<typeof openCode2ReplayAdapter>[1];
 type ResumedOpts = ReplayOpts & {
-  readonly version?: "2.2.1" | "2.2.5" | "2.2.6";
+  readonly version?: "2.2.1" | "2.2.5" | "2.2.6" | "2.7.0";
   readonly shellRecovery?: ReadonlyArray<ProviderReplayEntry>;
   readonly lastRunOrdinal?: number;
   readonly pendingBackgroundTasks?: OrchestrationV2ProviderThread["pendingBackgroundTasks"];
@@ -531,15 +532,18 @@ const openResumed = Effect.fn("openResumed")(function* (
       ),
       ...openRequests(),
       ...(opts?.external ? [] : activeSeq()),
-      ...(opts?.version === "2.2.5" || opts?.version === "2.2.6"
+      ...(opts?.version === "2.2.5" || opts?.version === "2.2.6" || opts?.version === "2.7.0"
         ? req("rpc.call", "<any>", { output: null })
         : []),
       ...(opts?.shellRecovery ??
         (opts?.version === undefined
           ? []
-          : opts.version === "2.2.6"
+          : opts.version === "2.2.6" || opts.version === "2.7.0"
             ? req("job.list", { kind: "shell" }, { data: [] })
             : emptyShells)),
+      ...(opts?.version === "2.7.0"
+        ? req("job.list", { sessionID: SESSION, kind: "codemode", status: "running" }, { data: [] })
+        : []),
       ...withInstructions([
         ...(opts?.supervised
           ? [
@@ -3865,6 +3869,77 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
       }),
   );
 
+  it.effect("opted-in exact model registers deferred-proxy T3 tools on OpenCode 2.7", () =>
+    Effect.gen(function* () {
+      const mcp = yield* McpProviderSessions.McpProviderSessions;
+      yield* Effect.addFinalizer(() => mcp.clear(threadId));
+      yield* setMcpSession(mcp);
+      const server = "t3-code-c26f2f1fb6fbbcc2";
+      const { thread } = yield* openResumed(
+        [
+          ...req("mcp.add", {
+            server,
+            "location[directory]": WORK,
+            config: {
+              type: "remote",
+              url: "http://127.0.0.1:3773/mcp",
+              headers: {
+                Authorization: "Bearer thread-credential",
+                "t3-tool-exposure": "deferred-proxy",
+              },
+              oauth: false,
+            },
+          }),
+          ...listMcp(server, "connected"),
+          ...promptSeq(),
+          execOk(),
+          ...req("mcp.remove", { server, "location[directory]": WORK }),
+        ],
+        { version: "2.7.0", deferredProxyModel: bigPickle.model },
+      );
+      assert.equal((yield* thread.turn("hi")).terminal.status, "completed");
+    }),
+  );
+
+  it.effect("sets deterministic title only for the opted-in new local model session", () =>
+    Effect.gen(function* () {
+      const harness = yield* openHarness([
+        ...opening,
+        ...reqData(
+          "session.create",
+          { location: { directory: WORK }, model: "<any>", permissions: t3Rules, title: TITLE },
+          sessionInfo({ permissions: t3Rules }),
+        ),
+      ], { version: "2.7.0", deterministicTitleModel: bigPickle.model });
+      const thread = yield* harness.ensureThread({
+        threadId,
+        title: TITLE,
+        modelSelection: bigPickle,
+        runtimePolicy: policy(),
+      });
+      assert.equal(thread.currentProviderThread().nativeThreadRef?.nativeId, SESSION);
+    }),
+  );
+
+  it.effect("projects exact local decoder timings without altering token usage", () =>
+    Effect.gen(function* () {
+      const now = DateTime.toEpochMillis(yield* DateTime.now);
+      const metrics = {
+        decodeTokensPerSecond: 40, decodeMs: 2000,
+        prefillTokensPerSecond: 300, prefillMs: 400,
+        cachedTokens: 380, promptTokens: 120, apiOutputTokens: 85,
+        requestStartedAt: now + 1000, observedAt: now + 3000,
+      };
+      const { harness, thread } = yield* openResumed([
+        ...promptSeq(), execStart(),
+        ev("rpc.t3.generation-metrics.updated", { sessionID: SESSION, model: bigPickle.model, metrics }),
+        execOk(),
+      ], { generationMetricsModel: bigPickle.model });
+      assert.equal((yield* thread.turn("hi")).terminal.status, "completed");
+      assert.deepEqual(harness.eventsOf("provider_turn.updated").at(-1)?.providerTurn.generationMetrics, metrics);
+    }),
+  );
+
   it.effect("reconnects T3 MCP that OpenCode left failed before prompting", () =>
     Effect.gen(function* () {
       const mcp = yield* McpProviderSessions.McpProviderSessions;
@@ -4181,6 +4256,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
     (external) =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
+        const { join } = yield* Path.Path;
         const attachmentsDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3 oc2 #images-" });
         const [screenshot, chart, missing, unsupported] = [
           imgAttach("12345678", "screen shot.png"),
@@ -4239,9 +4315,9 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
             text: [
               i === 0 ? "What is in this image?" : "And this one?",
               `[Attached image "${attachment.name}" is saved at: ${path}]`,
-              `[Attached image "missing.png" is saved at: ${attachmentsDir}/${missing.id}.png]`,
-              `[Attached image "diagram.svg" is saved at: ${attachmentsDir}/${unsupported.id}.svg]`,
-              `[Attached file "requirements.pdf" is saved at: ${attachmentsDir}/${doc.id}.pdf]`,
+              `[Attached image "missing.png" is saved at: ${join(attachmentsDir, `${missing.id}.png`)}]`,
+              `[Attached image "diagram.svg" is saved at: ${join(attachmentsDir, `${unsupported.id}.svg`)}]`,
+              `[Attached file "requirements.pdf" is saved at: ${join(attachmentsDir, `${doc.id}.pdf`)}]`,
             ].join("\n\n"),
           });
           if (external) assert.notProperty(prompts[i], "files");

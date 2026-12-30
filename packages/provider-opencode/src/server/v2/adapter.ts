@@ -33,6 +33,7 @@ import {
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import {
   isOrchestrationV2WorkActive,
+  OrchestrationV2GenerationMetrics,
   parseGoalCommand,
   type OrchestrationV2AppThread,
   type OrchestrationV2ConversationMessage,
@@ -78,7 +79,12 @@ import { readableProviderErrorMessage } from "../providerErrorMessage.ts";
 import * as McpProviderSession from "@t3tools/provider-core/server/mcpSession";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import { buildRuntimeInstructions } from "@t3tools/provider-core/server/runtimeInstructions";
-import { t3OrchestrationSystemPrompt } from "@t3tools/provider-core/server/orchestrationInstructions";
+import {
+  t3OrchestrationSystemPrompt,
+  T3_CODE_DEFERRED_PROXY_INSTRUCTIONS,
+} from "@t3tools/provider-core/server/orchestrationInstructions";
+import { resolveLocalToolExposure } from "./localToolExposure.ts";
+import { localWorkerTitle } from "./localWorkerTitle.ts";
 import { splitsSurrogatePair } from "@t3tools/shared/assistantCitations";
 import { SKILL_MENTION_PATTERN } from "@t3tools/shared/composerInlineTokens";
 import { HTML_RENDER_TOOL_NAME } from "@t3tools/shared/htmlRender";
@@ -359,6 +365,7 @@ interface ThreadState {
         readonly name: string;
         readonly directory: string;
         readonly credential: string;
+        readonly exposure: McpProviderSession.McpToolExposureMode | undefined;
         /** Undefined until OpenCode first lists it connected, false once its status changed since. */
         connected?: boolean;
         statusChanged?: Deferred.Deferred<void>;
@@ -923,7 +930,14 @@ const stepTokenUsage = (step: Tokens, maxTokens: number | undefined, updatedAt: 
   updatedAt: DateTime.formatIso(updatedAt),
 });
 
-export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: ProviderInstanceId) {
+export const make = Effect.fn("OpenCode2Adapter.make")(function* (
+  instanceId: ProviderInstanceId,
+  options: {
+    readonly deferredProxyModel?: string | undefined;
+    readonly deterministicTitleModel?: string | undefined;
+    readonly generationMetricsModel?: string | undefined;
+  } = {},
+) {
   const server = yield* OpenCode2Server.OpenCode2Server;
   const idAllocator = yield* IdAllocator.IdAllocatorV2;
   const host = yield* ProviderHost.ProviderHost;
@@ -4442,6 +4456,40 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
       if (sessionId === undefined) return;
       const state = threads.get(sessionId);
       if (state === undefined) return;
+      if (event.type === "rpc.t3.generation-metrics.updated") {
+        // An optional plugin sends only numeric timing for its own local HTTP response.
+        const turn = state.active;
+        if (
+          connection.external ||
+          turn === undefined ||
+          turn.interrupted ||
+          turn.awaitingStart ||
+          options.generationMetricsModel !== turn.input.modelSelection.model ||
+          event.data["model"] !== turn.input.modelSelection.model
+        ) return;
+        const decoded = Schema.decodeUnknownOption(OrchestrationV2GenerationMetrics)(event.data["metrics"]);
+        if (Option.isNone(decoded)) return;
+        const metrics = decoded.value;
+        const startedAt = turn.providerTurn.startedAt;
+        if (
+          startedAt === null ||
+          metrics.requestStartedAt < DateTime.toEpochMillis(startedAt) ||
+          metrics.observedAt < metrics.requestStartedAt ||
+          metrics.observedAt <= (turn.providerTurn.generationMetrics?.observedAt ?? -1) ||
+          metrics.decodeMs <= 0 || metrics.decodeTokensPerSecond <= 0
+        ) return;
+        turn.providerTurn = { ...turn.providerTurn, generationMetrics: metrics };
+        return yield* emitProviderTurn(turn, {
+          ...turn.providerTurn,
+          ...(turn.lastStep === undefined ? {} : {
+            tokenUsage: stepTokenUsage(
+              turn.lastStep,
+              windowOf(turn.input.runtimePolicy.cwd, turn.input.modelSelection.model),
+              yield* DateTime.now,
+            ),
+          }),
+        });
+      }
       if (event.type === "rpc.opencode.goal.changed") {
         if (!supportsNativeGoals()) return;
         const goal = yield* decodeGoal(event.data["goal"]).pipe(Effect.result);
@@ -5751,7 +5799,12 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
         config: new Mcp.RemoteConfig({
           type: "remote",
           url: endpoint,
-          headers: { Authorization: mcp.credential },
+          headers: {
+            Authorization: mcp.credential,
+            ...(mcp.exposure === undefined
+              ? {}
+              : { [McpProviderSession.MCP_TOOL_EXPOSURE_HEADER]: mcp.exposure }),
+          },
           oauth: false,
         }),
       });
@@ -5790,12 +5843,23 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
       const wanted =
         mcpSession === undefined || connection.external
           ? undefined
-          : { name, directory, credential: mcpSession.authorizationHeader };
+          : {
+              name,
+              directory,
+              credential: mcpSession.authorizationHeader,
+              exposure: resolveLocalToolExposure({
+                configuredModel: options.deferredProxyModel,
+                selectedModel: turnInput.modelSelection.model,
+                external: connection.external,
+                supported: compareSemverVersions(connection.version, "2.7.0") >= 0,
+              }),
+            };
       if (
         state.mcp !== undefined &&
         (wanted === undefined ||
           state.mcp.directory !== wanted.directory ||
-          state.mcp.credential !== wanted.credential)
+          state.mcp.credential !== wanted.credential ||
+          state.mcp.exposure !== wanted.exposure)
       ) {
         yield* removeMcp(state.mcp);
         state.mcp = undefined;
@@ -5853,6 +5917,9 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
           mcpSession?.capabilities?.has("device") === true,
           mcpSession?.capabilities?.has("preview") === true,
         ),
+        mcpAvailable && wanted?.exposure === "deferred-proxy"
+          ? T3_CODE_DEFERRED_PROXY_INSTRUCTIONS
+          : undefined,
         mcpAvailable
           ? 'To wait for a background shell you started (tests, a build), call `t3_background_wait` with `taskIds: ["<shellId>"]` before you end your turn. If it ends only after the user acts, such as approving a sign-in link you sent, also pass `needsUserAction: true`. Do not mark work you leave running, or PRs.'
           : undefined,
@@ -6333,8 +6400,16 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
             policy,
             threadInput.threadId,
           );
-          // A session created with a title is never titled by OpenCode's own model, so leave it unset.
+          // Root sessions use OpenCode's model title by default. Local workers can opt out.
+          const title = localWorkerTitle({
+            configuredModel: options.deterministicTitleModel,
+            selectedModel: threadInput.modelSelection.model,
+            external: connection.external,
+            supported: compareSemverVersions(connection.version, "2.7.0") >= 0,
+            seedTitle: threadInput.title,
+          });
           const created = yield* client.session.create({
+            ...(title === undefined ? {} : { title }),
             location: Location.PublicRef.make({ directory: AbsolutePath.make(directory) }),
             model,
             permissions,
