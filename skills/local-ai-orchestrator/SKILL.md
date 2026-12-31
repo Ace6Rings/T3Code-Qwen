@@ -11,3 +11,5 @@ Delegate work, not the appearance of delegation. Skip trivial work and tasks che
 4. Merge only nonconflicting checked artifacts. Re-run integrated checks, report accepted quality, actual elapsed time, material token/retry/review costs, and remaining blockers. Never credit parent repairs to the worker. Prefer fast iteration when the contract allows a quality tradeoff; never trade away correctness or safety gates.
 
 For a controlled experiment, freeze model/quant/context/runtime/tools/permissions and workload; change one variable, alternate matched runs, include cache/prefill/TTFT and actual decode timings where available, independent test pass and accepted end-to-end latency. A faster failed run is not a win. Use [the compact worker skill](../qwen-scoped-mechanical/SKILL.md) only if available and appropriate; do not load unrelated manuals.
+
+For local Qwen effort routing and whole-leaf limits, see [bounded effort](../qwenpool-orchestrator/references/BOUNDED_EFFORT.md) only when calibrating or debugging bounded leaves. Preserve explicit user selections.
