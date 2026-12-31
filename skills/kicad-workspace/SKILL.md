@@ -40,6 +40,10 @@ See [the candidate-gate evidence contract](references/candidate-gate/README.md) 
 
 For an explicitly approved ideal passive fixture, see [the passive simulation contract](references/passive-simulation/README.md). This source-only reference supports typed RC/divider intent, independent analytic checks and a separately qualified Debian ngspice CLI in contained cloud. It is not an automatically invoked tool or tab feature; Windows shared-library startup isolation currently blocks native execution. Never send private project data to cloud or execute arbitrary SPICE text. Analytic-only, blocked, and verified native receipts remain distinct; simulation of ideal components does not replace physical design review.
 
+## Optional semantic work packages
+
+When the parent can produce a qualified complete native snapshot, export only the exact editable UUID/field scope and conservative nearby boundary context using [the semantic work-package reference](references/semantic-work-package/README.md). Workers return typed data, never code, file paths or a whole board. The parent retains original authorization, revision and packet custody; deterministic merge rejects stale, ambiguous, overlapping or unsafe edits, returns a private candidate only, and requires independent native/project checks before promotion. Reference-text moves only; the native KiCad10 proof is a disposable text-only fixture, not a real-board extractor or electrical qualification. No automatic invocation, live PCB write or permission expansion.
+
 ## Optional local T3 tab
 
 See `apps/web/src/components/kicad/README.md` for the opt-in inspection tab and receipt schema. It verifies the imported artifact hash, not native provenance or project ownership; stale or unavailable revision is never a green result. No automatic file access, command execution, network renderer or provider context injection.
