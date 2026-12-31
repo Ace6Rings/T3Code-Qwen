@@ -46,3 +46,6 @@ On a real hierarchy-toggle task, the explicit bounded Set-based recipe produced 
 
 
 For independently frozen gates on bounded workers, see [optional fail-fast rejection ordering](GATE_ORDER.md). All required gates still run for acceptance. The separate advisory source is not an execution or promotion path.
+
+
+For explicit host/profile calibration, task classification and single-repair choices, see [optional deterministic task routing](TASK_ROUTING.md). Machine-delivery JSON and KiCad skill references are conditional there; source-only, no native activation.
