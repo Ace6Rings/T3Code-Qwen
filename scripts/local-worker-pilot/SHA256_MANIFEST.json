@@ -1,0 +1,22 @@
+{
+  "context": {
+    "contextPolicy.ts": "60a89cb884fb9d90471c106b2402bee0f4f95f88d3ccc4e7f7f66962540a0fd7",
+    "contextPolicy.test.ts": "90ada99199d7b4dc3fb8ac2935a0627b5b8a60664701faa3a1cb742bd2cfb600",
+    "README.md": "58fa63f651ed5083875445338ad445f47a51e2cc3f91a10452aca150f867d61f"
+  },
+  "gates": {
+    "gateRecipes.ts": "647e17e855bd7e1878c724469f1100324d8bd5d4cfd5356592862dcec44e9c6d",
+    "gateRecipes.test.ts": "a5ee67a93ed297bf91e7910a089a0c79622937158b913ae466817360a469e180",
+    "README.md": "8c84015fe13ad60779a5ec946b590196545885b4393d070d89b918e9c68b9a59"
+  },
+  "scope": {
+    "workerScope.ts": "4991fe4421ce8a6684cef6d36ab68846be6c5dd53a4212411b6e00bf5b528b38",
+    "workerScope.test.ts": "f286f1c9e3e5a8193e1bb7e9d993dad2bae21e7098b3c2c91960c63dacc7823e",
+    "README.md": "82bd30fb99f7b8f778754f39a018b7e0dc91da96dde3aafb5ccbef9f4146046c"
+  },
+  "patch-v2": {
+    "compactPatch.ts": "e27ca161dfe5e28d99e37d39b9787f1a3291f0ae370ee85ae2cef2d0f53b5e6a",
+    "compactPatch.test.ts": "380c277b209f3f8fa7788a051dc0c793ca875d99a5ae6c596e26070f60c27f45",
+    "README.md": "8d91a6c779d5d6626ebd31b864ac3670d77357b010be334f0805bf7ce757dccd"
+  }
+}
