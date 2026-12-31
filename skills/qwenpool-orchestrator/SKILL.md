@@ -61,3 +61,5 @@ Set limits per operation, not universal token counts: patch-only by default for 
 - On cancellation, stop new dispatches immediately; signal cooperative cancellation only to owned tasks, record interrupted states and preserve user/other jobs. No indefinite retry, duplicate side effects, or claims that unfinished work passed. Return results, blockers and the next decision to the parent/user.
 
 For bounded autonomous workers, specify observable requirements, scope and gates; let Qwen choose the implementation. The parent owns independent acceptance and accounts for all preparation, verification, repair and integration tokens. See [optional autonomy comparison](references/WORKER_AUTONOMY.md) when evaluating this mode.
+
+For choosing whole-file or compact patch delivery based on observed acceptance, load [delivery formats](references/DELIVERY_FORMATS.md) on demand. Preserve strict-vs-recovered protocol evidence and never relax scope for an edit error.

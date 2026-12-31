@@ -28,3 +28,5 @@ The application-level router described here is deterministic and does not use an
 - [Bounded worker autonomy](qwenpool-orchestrator/references/WORKER_AUTONOMY.md), including parent-owned independent checks and complete workflow cost accounting.
 
 Load these references only for relevant evaluation work; no live routing, telemetry or runtime changes are enabled.
+
+- [Worker delivery formats](qwenpool-orchestrator/references/DELIVERY_FORMATS.md): optional format selection, bounded deterministic recovery, and independent acceptance.
