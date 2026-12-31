@@ -191,10 +191,11 @@ NodeTest.test(
     NodeAssert.equal(reply.summary.distinctReportedSlots, 2);
     NodeAssert.equal(reply.summary.knownGeneratedTokens, 16);
     NodeAssert.equal(reply.summary.usageCoverage, 2);
+    NodeAssert.equal(reply.summary.postWaveVerified, true);
     NodeAssert.equal(reply.summary.expectedExactTasks, 2);
     NodeAssert.equal(reply.results[0].usage.nativeDecodeTokensPerSecond, 30);
     NodeAssert.equal(reply.results[0].candidate.label, "red");
-    NodeAssert.deepEqual(transport.counts(), { generationCount: 2, snapshotCount: 2 });
+    NodeAssert.deepEqual(transport.counts(), { generationCount: 2, snapshotCount: 3 });
     for (const body of transport.requestBodies) {
       NodeAssert.deepEqual(body.prompt, [90, 123, 456]);
       NodeAssert.equal(body.n_predict, 64);
@@ -455,5 +456,89 @@ NodeTest.test(
     NodeAssert.ok(!JSON.stringify(seen).includes(batch.systemPrompt));
     NodeAssert.ok(!JSON.stringify(seen).includes("Synthetic label and values"));
     NodeAssert.equal(seen.find((event) => event.type === "worker_done").finishReason, "eos");
+  },
+);
+
+NodeTest.test(
+  "authenticated post-wave inventory/idle check blocks candidates on busy, changed identity, or unavailable metadata",
+  async () => {
+    for (const kind of ["busy", "alias", "slot", "unavailable"]) {
+      const transport = harness();
+      const events = [];
+      const json = async (route, body) => {
+        if (transport.counts().generationCount > 0) {
+          if (kind === "busy" && route === "/slots")
+            return [
+              { id: 0, n_ctx: 4096, is_processing: true },
+              { id: 1, n_ctx: 4096, is_processing: false },
+            ];
+          if (kind === "alias" && route === "/props")
+            return {
+              model_alias: "foreign",
+              total_slots: 2,
+              default_generation_settings: { n_ctx: 4096 },
+            };
+          if (kind === "slot" && route === "/slots")
+            return [
+              { id: 0, n_ctx: 4096, is_processing: false },
+              { id: 2, n_ctx: 4096, is_processing: false },
+            ];
+          if (kind === "unavailable" && route === "/health")
+            throw new Error("metadata unavailable");
+        }
+        return transport.json(route, body);
+      };
+      const result = await runWave({
+        batch: tasks(2),
+        profile,
+        run: true,
+        ...transport,
+        json,
+        onEvent: (event) => events.push(event),
+      });
+      NodeAssert.equal(result.status, "needs_drain_check", kind);
+      NodeAssert.equal(result.summary.postWaveVerified, false);
+      NodeAssert.equal(result.summary.needsDrainCheck, true);
+      NodeAssert.equal(result.summary.usageCoverage, 2, "known terminal accounting retained");
+      NodeAssert.equal(
+        result.summary.shapeValidTasks,
+        0,
+        "do not admit candidates after failed boundary",
+      );
+      NodeAssert.equal(transport.counts().generationCount, 2, "no retries");
+      for (const row of result.results) {
+        NodeAssert.equal(row.status, "needs_drain_check");
+        NodeAssert.equal(row.previousStatus, "expected_exact");
+        NodeAssert.equal(row.candidate, undefined);
+      }
+      NodeAssert.deepEqual(
+        events.filter((e) => e.type === "worker_done").map((e) => e.status),
+        ["needs_drain_check", "needs_drain_check"],
+      );
+    }
+  },
+);
+
+NodeTest.test(
+  "hung post-wave metadata has a bounded deadline and never releases a candidate",
+  async () => {
+    const transport = harness();
+    const json = (route, body) =>
+      transport.counts().generationCount && route === "/health"
+        ? new Promise(() => {})
+        : transport.json(route, body);
+    const result = await runWave({
+      batch: tasks(),
+      profile,
+      ...transport,
+      run: true,
+      json,
+      postWaveTimeoutMs: 20,
+    });
+    NodeAssert.equal(result.status, "needs_drain_check");
+    NodeAssert.equal(result.summary.postWaveVerified, false);
+    NodeAssert.equal(result.summary.postWaveReason, "Post-wave metadata deadline exceeded");
+    NodeAssert.equal(result.results[0].candidate, undefined);
+    NodeAssert.equal(transport.counts().generationCount, 1);
   },
 );

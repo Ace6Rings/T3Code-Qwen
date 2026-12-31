@@ -497,8 +497,10 @@ export async function runWave({
   stream,
   run = false,
   onEvent,
+  postWaveTimeoutMs = 6000,
   now = () => performance.now(),
 }) {
+  requireIt(safeInt(postWaveTimeoutMs, 1, 6000), "Invalid post-wave metadata deadline");
   const begin = now();
   const notify = (type, detail) => {
     if (typeof onEvent !== "function") return;
@@ -538,33 +540,69 @@ export async function runWave({
   const snapshot = await readSnapshot(profile, json);
   const generationStart = now();
   notify("batch_start", { count: prepared.length, prepareWallMs: ms(elapsed(now, begin)) });
-  const results = await Promise.all(
-    prepared.map(async (p, index) => {
-      const worker = index + 1;
-      const report = (type, detail) => notify(type, { id: p.task.id, worker, ...detail });
-      const result = await generate(
-        p,
-        batch.schema,
-        profile,
-        snapshot.slotIds,
-        validate,
-        stream,
-        now,
-        report,
-      );
-      report("worker_done", {
-        status: result.status,
-        slot: result.slot,
-        elapsedMs: result.elapsedMs,
-        visibleTtftMs: result.visibleTtftMs,
-        usage: result.usage,
-        finishReason: result.finishReason,
-        reason: result.reason,
-      });
-      return result;
+  let results = await Promise.all(
+    prepared.map((p, index) =>
+      generate(p, batch.schema, profile, snapshot.slotIds, validate, stream, now, (type, detail) =>
+        notify(type, { id: p.task.id, worker: index + 1, ...detail }),
+      ),
+    ),
+  );
+  const generationMs = elapsed(now, generationStart);
+  const postStart = now();
+  let postWaveVerified = false;
+  let postWaveReason = null;
+  let postTimer;
+  try {
+    const post = await Promise.race([
+      readSnapshot(profile, json),
+      new Promise((_, reject) => {
+        postTimer = setTimeout(
+          () => reject(new WaveError("Post-wave metadata deadline exceeded")),
+          postWaveTimeoutMs,
+        );
+      }),
+    ]);
+    requireIt(
+      post.slotIds.size === snapshot.slotIds.size &&
+        [...snapshot.slotIds].every((id) => post.slotIds.has(id)),
+      "Post-wave slot inventory differs",
+    );
+    postWaveVerified = true;
+  } catch (error) {
+    postWaveReason = error instanceof WaveError ? error.message : "Post-wave metadata unavailable";
+  } finally {
+    if (postTimer !== undefined) clearTimeout(postTimer);
+  }
+  const postWaveCheckMs = ms(elapsed(now, postStart));
+  if (!postWaveVerified) {
+    // Terminal accounting remains useful, but a post-wave boundary failure
+    // prevents candidate promotion. Never reuse capacity or retry here.
+    results = results.map(({ candidate: _discard, shapeValid: _shape, ...result }) => ({
+      ...result,
+      previousStatus: result.status,
+      status: "needs_drain_check",
+      reason: result.reason ?? postWaveReason,
+    }));
+  }
+  results.forEach((result, index) =>
+    notify("worker_done", {
+      id: result.id,
+      worker: index + 1,
+      status: result.status,
+      slot: result.slot,
+      elapsedMs: result.elapsedMs,
+      visibleTtftMs: result.visibleTtftMs,
+      usage: result.usage,
+      finishReason: result.finishReason,
+      reason: result.reason,
     }),
   );
-  const summary = summarizeWave(results, elapsed(now, begin), elapsed(now, generationStart));
+  const summary = {
+    ...summarizeWave(results, elapsed(now, begin), generationMs),
+    postWaveVerified,
+    postWaveCheckMs,
+    postWaveReason,
+  };
   notify("batch_done", { summary });
   return {
     status: summary.needsDrainCheck ? "needs_drain_check" : "review_candidates_only",
