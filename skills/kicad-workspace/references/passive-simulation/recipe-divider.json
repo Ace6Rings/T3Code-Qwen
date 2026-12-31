@@ -1,0 +1,7 @@
+{
+  "schema": "passive-divider-intent-v1",
+  "source_uv": 3300000,
+  "r_top_ohm": 1000,
+  "r_bottom_ohm": 2000,
+  "model_library": null
+}

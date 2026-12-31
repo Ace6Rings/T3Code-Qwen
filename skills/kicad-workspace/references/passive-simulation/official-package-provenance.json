@@ -1,0 +1,20 @@
+{
+  "repository": "https://deb.debian.org/debian trixie/main",
+  "package": "ngspice",
+  "version": "44.2+ds-1",
+  "architecture": "amd64",
+  "package_sha256": "4d76721dd91416055b1088cfc58626d4db47b91afda7c73258c0968ba6e4d24e",
+  "apt_packages_sha256_matches": true,
+  "binary_sha256": "5854f6506e3e54e0553b687401a5d82aec82229c2c28a93b7eb37b6e079dda84",
+  "inrelease_sha256": "bfacad4ca61899ce20d4a0d439f29339f66541561b67506364efb88e27dee870",
+  "verified_release_sha256": "85db0e6a65df5e63f8fc362ea469eac0f123df5b639a7eefdd08435cac082e83",
+  "archive_signature_verification": "APT authenticated update and explicit sqv cleartext verification succeeded",
+  "sqv_signing_fingerprints": [
+    "04B54C3CDCA79751B16BC6B5225629DF75B188BD",
+    "41587F7DB8C774BCCF131416762F67A0B2C39DE4",
+    "B8B80B5B623EAB6AD8775C45B7C5D7D6350947F8"
+  ],
+  "distribution": "Debian 13.8 trixie",
+  "extraction_only": true,
+  "host_install": false
+}

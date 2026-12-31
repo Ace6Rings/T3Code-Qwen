@@ -36,6 +36,10 @@ Freeze project-specific hard requirements and evidence methods before comparing 
 
 See [the candidate-gate evidence contract](references/candidate-gate/README.md) and reviewed pure Python source/tests in that directory. The gate consumes authenticated, caller-supplied, bounded evidence and exact baseline/candidate identities; it does not invoke KiCad, execute model output, inspect files, or certify fabrication. Its only positive state is a candidate for further review. Repeated baseline diagnostic variability must remain unknown/blocking until independently reconciled; equal counts are insufficient. This optional original MIT-licensed reference is separate from the read-only UI and is not automatically run. Conceptual workflow sources are credited below; no third-party gate code is copied.
 
+## Optional passive simulation evidence
+
+For an explicitly approved ideal passive fixture, see [the passive simulation contract](references/passive-simulation/README.md). This source-only reference supports typed RC/divider intent, independent analytic checks and a separately qualified Debian ngspice CLI in contained cloud. It is not an automatically invoked tool or tab feature; Windows shared-library startup isolation currently blocks native execution. Never send private project data to cloud or execute arbitrary SPICE text. Analytic-only, blocked, and verified native receipts remain distinct; simulation of ideal components does not replace physical design review.
+
 ## Optional local T3 tab
 
 See `apps/web/src/components/kicad/README.md` for the opt-in inspection tab and receipt schema. It verifies the imported artifact hash, not native provenance or project ownership; stale or unavailable revision is never a green result. No automatic file access, command execution, network renderer or provider context injection.

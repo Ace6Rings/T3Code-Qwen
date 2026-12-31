@@ -1,0 +1,17 @@
+{
+  "schema": "rc-lowpass-intent-v1",
+  "resistance_ohm": 1000,
+  "capacitance_pf": 1000000,
+  "source_uv": 1000000,
+  "ac": {
+    "start_hz": 10,
+    "stop_hz": 1000,
+    "points": 51
+  },
+  "transient": {
+    "rise_ns": 10000,
+    "step_ns": 20000,
+    "stop_ns": 5000000
+  },
+  "model_library": null
+}
