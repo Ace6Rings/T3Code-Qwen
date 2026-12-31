@@ -21,3 +21,10 @@ Independent adaptation of documented patterns, not imported code or marketplace 
 - [Claude advisor tool documentation](https://platform.claude.com/docs/en/agents-and-tools/tool-use/advisor-tool) — scoped advice as a design pattern.
 
 The application-level router described here is deterministic and does not use an extra model call for routing. Other configurations, repositories, application source and runtime behavior are intentionally untouched by this documentation package.
+
+## Optional evidence references
+
+- [Portable host calibration](parent-context-budget/references/CALIBRATION.md), with an illustrative metrics schema and fictional example.
+- [Bounded worker autonomy](qwenpool-orchestrator/references/WORKER_AUTONOMY.md), including parent-owned independent checks and complete workflow cost accounting.
+
+Load these references only for relevant evaluation work; no live routing, telemetry or runtime changes are enabled.

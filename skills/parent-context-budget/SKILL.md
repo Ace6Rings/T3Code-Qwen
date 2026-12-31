@@ -32,3 +32,5 @@ Measure input/prefill/repair, gates and accepted completion time before promotin
 - [Agent Skills specification](https://agentskills.io/specification): progressive metadata, instruction and resource loading.
 
 Independently adapted; no LobeHub or marketplace tools are installed or executed.
+
+For cross-host qualification only, read [portable host calibration](references/CALIBRATION.md) on demand; it is not a live routing grant.
