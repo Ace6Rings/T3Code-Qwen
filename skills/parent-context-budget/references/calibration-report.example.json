@@ -1,0 +1,134 @@
+{
+  "version": 1,
+  "example_only": true,
+  "cohort": "heldout-real-public",
+  "evidence_status": "owner-attested",
+  "profile": {
+    "profile_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "model_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+    "runtime_sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+    "template_sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+    "hardware_sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+    "fixture_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+    "verifier_sha256": "6666666666666666666666666666666666666666666666666666666666666666"
+  },
+  "purpose": "code",
+  "effort": "low",
+  "tools": true,
+  "context_band_k": 16,
+  "remaining_ttl_seconds": 3600,
+  "samples": [
+    {
+      "public_task_id": "illustrative-public-parser",
+      "repeat": 1,
+      "order": 1,
+      "status": "accepted",
+      "first_pass_verified": true,
+      "final_verified": true,
+      "repair_attempts": 0,
+      "severe_failure": false,
+      "guard_tripped": false,
+      "wall_seconds": 40.9,
+      "cache_observed": "unknown",
+      "gates_required": 12,
+      "gates_passed_initial": 12,
+      "gates_passed_final": 12,
+      "native": {
+        "input_tokens": null,
+        "generated_tokens": null,
+        "reasoning_tokens": null,
+        "cached_input_tokens": null,
+        "prefill_seconds": null,
+        "decode_seconds": null
+      },
+      "headroom": {
+        "min_system_available_mib": null,
+        "min_device_available_mib": null
+      }
+    },
+    {
+      "public_task_id": "illustrative-public-regression",
+      "repeat": 1,
+      "order": 2,
+      "status": "accepted",
+      "first_pass_verified": false,
+      "final_verified": true,
+      "repair_attempts": 1,
+      "severe_failure": false,
+      "guard_tripped": false,
+      "wall_seconds": 66.5,
+      "cache_observed": "unknown",
+      "gates_required": 12,
+      "gates_passed_initial": 11,
+      "gates_passed_final": 12,
+      "native": {
+        "input_tokens": null,
+        "generated_tokens": null,
+        "reasoning_tokens": null,
+        "cached_input_tokens": null,
+        "prefill_seconds": null,
+        "decode_seconds": null
+      },
+      "headroom": {
+        "min_system_available_mib": null,
+        "min_device_available_mib": null
+      }
+    },
+    {
+      "public_task_id": "illustrative-public-regression",
+      "repeat": 2,
+      "order": 3,
+      "status": "accepted",
+      "first_pass_verified": true,
+      "final_verified": true,
+      "repair_attempts": 0,
+      "severe_failure": false,
+      "guard_tripped": false,
+      "wall_seconds": 42.4,
+      "cache_observed": "unknown",
+      "gates_required": 12,
+      "gates_passed_initial": 12,
+      "gates_passed_final": 12,
+      "native": {
+        "input_tokens": null,
+        "generated_tokens": null,
+        "reasoning_tokens": null,
+        "cached_input_tokens": null,
+        "prefill_seconds": null,
+        "decode_seconds": null
+      },
+      "headroom": {
+        "min_system_available_mib": null,
+        "min_device_available_mib": null
+      }
+    },
+    {
+      "public_task_id": "illustrative-public-parser",
+      "repeat": 2,
+      "order": 4,
+      "status": "accepted",
+      "first_pass_verified": true,
+      "final_verified": true,
+      "repair_attempts": 0,
+      "severe_failure": false,
+      "guard_tripped": false,
+      "wall_seconds": 39.3,
+      "cache_observed": "unknown",
+      "gates_required": 12,
+      "gates_passed_initial": 12,
+      "gates_passed_final": 12,
+      "native": {
+        "input_tokens": null,
+        "generated_tokens": null,
+        "reasoning_tokens": null,
+        "cached_input_tokens": null,
+        "prefill_seconds": null,
+        "decode_seconds": null
+      },
+      "headroom": {
+        "min_system_available_mib": null,
+        "min_device_available_mib": null
+      }
+    }
+  ]
+}

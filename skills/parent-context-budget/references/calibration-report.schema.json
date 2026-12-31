@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/portable-calibration-report/v1",
+  "title": "Portable calibration metrics (owner-attested, opt-in)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "example_only", "cohort", "evidence_status", "profile", "purpose", "effort", "tools", "context_band_k", "remaining_ttl_seconds", "samples"],
+  "properties": {
+    "version": {"const": 1},
+    "example_only": {"type": "boolean"},
+    "cohort": {"enum": ["heldout-real-public", "synthetic-canary"]},
+    "evidence_status": {"const": "owner-attested"},
+    "profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["profile_sha256", "model_sha256", "runtime_sha256", "template_sha256", "hardware_sha256", "fixture_sha256", "verifier_sha256"],
+      "properties": {
+        "profile_sha256": {"$ref": "#/$defs/sha"},
+        "model_sha256": {"$ref": "#/$defs/sha"},
+        "runtime_sha256": {"$ref": "#/$defs/sha"},
+        "template_sha256": {"$ref": "#/$defs/sha"},
+        "hardware_sha256": {"$ref": "#/$defs/sha"},
+        "fixture_sha256": {"$ref": "#/$defs/sha"},
+        "verifier_sha256": {"$ref": "#/$defs/sha"}
+      }
+    },
+    "purpose": {"enum": ["chat", "code", "test", "docs", "data", "review", "planning", "mechanical", "interactive", "critical", "other"]},
+    "effort": {"enum": ["off", "low", "medium", "high"]},
+    "tools": {"type": "boolean"},
+    "context_band_k": {"enum": [4, 8, 16, 32, 64, 128, 256]},
+    "remaining_ttl_seconds": {"type": "integer", "minimum": 0, "maximum": 86400},
+    "samples": {"type": "array", "minItems": 1, "maxItems": 256, "items": {"$ref": "#/$defs/sample"}}
+  },
+  "$defs": {
+    "sha": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "opt_count": {"type": ["integer", "null"], "minimum": 0, "maximum": 9007199254740991},
+    "opt_seconds": {"type": ["number", "null"], "minimum": 0},
+    "sample": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["public_task_id", "repeat", "order", "status", "first_pass_verified", "final_verified", "repair_attempts", "severe_failure", "guard_tripped", "wall_seconds", "cache_observed", "gates_required", "gates_passed_initial", "gates_passed_final", "native", "headroom"],
+      "properties": {
+        "public_task_id": {"type": "string", "pattern": "^[a-zA-Z0-9_.:-]{1,96}$"},
+        "repeat": {"type": "integer", "minimum": 1},
+        "order": {"type": "integer", "minimum": 1},
+        "status": {"enum": ["accepted", "quality-rejected", "resource-interrupted", "infrastructure-failed", "cancelled"]},
+        "first_pass_verified": {"type": "boolean"},
+        "final_verified": {"type": "boolean"},
+        "repair_attempts": {"type": "integer", "minimum": 0, "maximum": 1},
+        "severe_failure": {"type": "boolean"},
+        "guard_tripped": {"type": "boolean"},
+        "wall_seconds": {"type": "number", "exclusiveMinimum": 0},
+        "cache_observed": {"enum": ["fresh-prefix", "warm-prefix", "unknown"]},
+        "gates_required": {"type": "integer", "minimum": 1},
+        "gates_passed_initial": {"$ref": "#/$defs/opt_count"},
+        "gates_passed_final": {"$ref": "#/$defs/opt_count"},
+        "native": {
+          "type": "object", "additionalProperties": false,
+          "required": ["input_tokens", "generated_tokens", "reasoning_tokens", "cached_input_tokens", "prefill_seconds", "decode_seconds"],
+          "properties": {
+            "input_tokens": {"$ref": "#/$defs/opt_count"},
+            "generated_tokens": {"$ref": "#/$defs/opt_count"},
+            "reasoning_tokens": {"$ref": "#/$defs/opt_count"},
+            "cached_input_tokens": {"$ref": "#/$defs/opt_count"},
+            "prefill_seconds": {"$ref": "#/$defs/opt_seconds"},
+            "decode_seconds": {"$ref": "#/$defs/opt_seconds"}
+          }
+        },
+        "headroom": {
+          "type": "object", "additionalProperties": false,
+          "required": ["min_system_available_mib", "min_device_available_mib"],
+          "properties": {
+            "min_system_available_mib": {"$ref": "#/$defs/opt_count"},
+            "min_device_available_mib": {"$ref": "#/$defs/opt_count"}
+          }
+        }
+      },
+      "allOf": [
+        {"if": {"properties": {"status": {"const": "accepted"}}}, "then": {"properties": {"final_verified": {"const": true}, "severe_failure": {"const": false}, "guard_tripped": {"const": false}}}, "else": {"properties": {"final_verified": {"const": false}, "first_pass_verified": {"const": false}}}},
+        {"if": {"properties": {"first_pass_verified": {"const": true}}}, "then": {"properties": {"final_verified": {"const": true}, "repair_attempts": {"const": 0}}}},
+        {"if": {"properties": {"status": {"const": "resource-interrupted"}}}, "then": {"properties": {"guard_tripped": {"const": true}}}}
+      ]
+    }
+  }
+}
