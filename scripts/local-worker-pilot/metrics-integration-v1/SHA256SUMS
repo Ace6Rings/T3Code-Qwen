@@ -1,0 +1,5 @@
+12c491dac73281953779de4b9beea322ca8a8229443e7f9c1d5b656fa14b4353  scripts/local-generation-association.mjs
+5d980f23dee5f45e91eb21845fe0f4c69d6ecc8410e32ebe76624e71fd3128a2  scripts/local-generation-metrics-plugin.mjs
+0fc2ae928733ffb5e634becd4c0f4a10c86f06d659bd1a6ee59e1c62a6bb20a5  scripts/local-worker-pilot/metrics-integration-v1/association.test.mjs
+01aacf8185282f33b655e8057fd56d14a8abe46a005d6b3049ac240ce3fffdb1  scripts/local-worker-pilot/metrics-integration-v1/integration.test.mjs
+c9857f1e360073d914de5f0fea0962d64803ed3a565f0cda0cec81863904be3e  scripts/local-worker-pilot/metrics-integration-v1/README.md
