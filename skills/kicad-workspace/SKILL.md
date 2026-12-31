@@ -30,6 +30,12 @@ Delegate data extraction, mapping, bounded component/route-policy comparisons an
 
 Compare broad and scoped assignments on frozen inputs by first-pass acceptance, actual changes, runtime and parent correction cost. Keep unproven geometry out of the default path. Require electrical design review, datasheet constraints, RF/signal integrity, power/thermal and fabrication review beyond native DRC before recommending a physical prototype.
 
+## Optional advisory candidate gate
+
+Freeze project-specific hard requirements and evidence methods before comparing routing or placement candidates. Wire length, HPWL and copper length are advisory only when explicitly useful; they never replace connectivity, ERC/DRC/parity, protected geometry or engineering evidence (RF, signal integrity, current, thermal, mechanical, and manufacturability where applicable). Unavailable hard evidence blocks. The parent compares design tradeoffs and records a concise independent review covering every requirement ID; do not let a model's own claim substitute for this review.
+
+See [the candidate-gate evidence contract](references/candidate-gate/README.md) and reviewed pure Python source/tests in that directory. The gate consumes authenticated, caller-supplied, bounded evidence and exact baseline/candidate identities; it does not invoke KiCad, execute model output, inspect files, or certify fabrication. Its only positive state is a candidate for further review. Repeated baseline diagnostic variability must remain unknown/blocking until independently reconciled; equal counts are insufficient. This optional original MIT-licensed reference is separate from the read-only UI and is not automatically run. Conceptual workflow sources are credited below; no third-party gate code is copied.
+
 ## Optional local T3 tab
 
 See `apps/web/src/components/kicad/README.md` for the opt-in inspection tab and receipt schema. It verifies the imported artifact hash, not native provenance or project ownership; stale or unavailable revision is never a green result. No automatic file access, command execution, network renderer or provider context injection.
