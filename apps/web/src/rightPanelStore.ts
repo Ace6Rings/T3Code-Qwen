@@ -26,6 +26,7 @@ const RIGHT_PANEL_KINDS = [
   "file",
   "preview",
   "device",
+  "kicad",
   "terminal",
   "pull-request",
   "pull-requests",
@@ -60,6 +61,7 @@ export type RightPanelSurface =
       activeTerminalId: string;
       splitDirection?: "horizontal" | "vertical";
     }
+  | { id: "kicad"; kind: "kicad" }
   | { id: "diff"; kind: "diff" }
   | {
       id: "files";
@@ -364,6 +366,8 @@ const singletonSurface = (
       return { id: "subagents", kind };
     case "device":
       return { id: "device", kind };
+    case "kicad":
+      return { id: "kicad", kind };
   }
 };
 
@@ -849,6 +853,7 @@ export function migratePersistedRightPanelState(persistedState: unknown): {
                     }
                     // Also drops kinds this build does not know, such as one a newer build saved.
                     if (!(RIGHT_PANEL_KINDS as ReadonlyArray<unknown>).includes(kind)) return [];
+                    if (kind === "kicad") return []; // Opt-in, never restore inspection tabs.
                     if (surface.kind === "linked-thread") {
                       const decoded = decodeLinkedThreadSurface(surface);
                       return decoded === null ? [] : [decoded];
@@ -1837,7 +1842,14 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
               : [
                   [
                     threadKey,
-                    { ...threadState, surfaces: threadState.surfaces.map(withoutReveal) },
+                    {
+                      ...threadState,
+                      surfaces: threadState.surfaces.filter((surface) => surface.kind !== "kicad").map(withoutReveal),
+                      activeSurfaceId: threadState.activeSurfaceId === "kicad"
+                        ? threadState.surfaces.filter((surface) => surface.kind !== "kicad").at(-1)?.id ?? null
+                        : threadState.activeSurfaceId,
+                      isOpen: threadState.isOpen && (threadState.activeSurfaceId !== "kicad" || threadState.surfaces.some((surface) => surface.kind !== "kicad")),
+                    },
                   ],
                 ],
           ),
@@ -1885,6 +1897,7 @@ useRightPanelStore.subscribe((next, previous) => {
     ];
     for (const surface of closedInOrder.map(withoutReveal)) {
       if (
+        surface.kind === "kicad" ||
         surface.kind === "terminal" ||
         (surface.kind === "preview" && surface.resourceId !== null)
       )

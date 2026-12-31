@@ -4080,6 +4080,10 @@ export default function ChatView(props: ChatViewProps) {
     return embedded ? null : <NoActiveThreadState />;
   }
 
+  // Local-only inspection. No file or provider access is added by opening this tab.
+  const kiCadAvailable =
+    isElectron && isServerThread && canOperateThread && activeProject !== null && !!activeWorkspaceRoot &&
+    hostEnvironmentId != null && activeThread.environmentId === hostEnvironmentId;
   const rightPanelContent = activeThreadRef ? (
     <ThreadRightPanelSurfaceContent
       surface={renderedRightPanelSurface}
@@ -4092,6 +4096,7 @@ export default function ChatView(props: ChatViewProps) {
       composerDraftTarget={composerDraftTarget}
       keybindings={keybindings}
       previewScripts={activeProject ? activeProjectScripts : undefined}
+      kiCadAvailable={kiCadAvailable}
       workspace={threadWorkspace}
       filesHead={filesHead}
       getShortcutContext={getShortcutContextStable}
@@ -5000,6 +5005,9 @@ export default function ChatView(props: ChatViewProps) {
           onAddPullRequest={addPullRequestSurfaceStable}
           onAddPullRequests={addPullRequestsSurfaceStable}
           onAddDevice={addDeviceSurfaceStable}
+          onAddKiCad={kiCadAvailable && activeThreadRef
+            ? () => useRightPanelStore.getState().open(activeThreadRef, "kicad")
+            : undefined}
           onAddSubagents={isServerThread ? addSubagentsSurfaceStable : undefined}
           onAddSideChat={sideChatsOffered ? openSideChatStable : undefined}
           browserAvailable={canOperatePreview && browserAvailable}

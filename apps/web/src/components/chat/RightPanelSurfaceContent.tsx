@@ -49,6 +49,7 @@ const DevicePanel = lazyPanel(async () => ({
   default: (await import("../device/DevicePanel")).DevicePanel,
 }));
 const FilePreviewPanel = lazyPanel(() => import("../files/FilePreviewPanel"));
+const KiCadPanel = lazyPanel(() => import("../kicad/KiCadPanel"));
 const PullRequestDetailPanel = lazy(() => trackRequiredChunkLoad(loadPullRequestDetailPanel));
 
 type RightPanelTerminalProps = Omit<
@@ -91,6 +92,7 @@ interface RightPanelSurfaceContentProps {
   readonly keybindings: ResolvedKeybindingsConfig;
   readonly previewScripts: ReadonlyArray<ProjectScript> | undefined;
   readonly workspaceMutationId: string | null;
+  readonly kiCadAvailable?: boolean;
   /** What the diff is read under, as the Changes totals are; see `useWorkspaceRevision`. */
   readonly workspaceRevision: string | null;
   readonly getShortcutContext: () => ShortcutMatchContext;
@@ -437,6 +439,17 @@ function SelectedSurface(props: RightPanelSurfaceContentProps) {
           }
           onClose={() => onCloseSurface(surface)}
         />
+      );
+    case "kicad":
+      if (props.kiCadAvailable !== true || !visible || props.activeSurfaceId !== surface.id) return null;
+      return (
+        <Suspense fallback={null}>
+          <KiCadPanel
+            key={JSON.stringify([scopedThreadKey(threadRef), props.files.projectId, props.files.workspaceRoot])}
+            workspaceMutationId={props.workspaceMutationId}
+            workspaceRevision={props.workspaceRevision}
+          />
+        </Suspense>
       );
     case "device":
       return (
