@@ -22,6 +22,32 @@ const LLAMA_FLOORS = new Map([
   [24, 10240],
 ]);
 
+// Architecture labels are informational; only the measured SM 12.0 profile is
+// eligible for this launcher. A matching SM does not attest model fit or kernels.
+const CUDA_ARCHITECTURES = new Map([
+  ["7.5", ["Turing", "sm_75"]],
+  ["8.0", ["Ampere", "sm_80"]],
+  ["8.6", ["Ampere", "sm_86"]],
+  ["8.7", ["Ampere", "sm_87"]],
+  ["8.9", ["Ada Lovelace", "sm_89"]],
+  ["9.0", ["Hopper", "sm_90"]],
+  ["10.0", ["Blackwell", "sm_100"]],
+  ["10.3", ["Blackwell", "sm_103"]],
+  ["12.0", ["Blackwell", "sm_120"]],
+  ["12.1", ["Blackwell", "sm_121"]],
+]);
+
+/** @param {string} capability Exact native compute capability, not CUDA toolkit version. */
+export function describeCudaArchitecture(capability) {
+  const known = CUDA_ARCHITECTURES.get(capability);
+  return {
+    architecture: known?.[0] ?? null,
+    smTarget: known?.[1] ?? null,
+    // Eligibility is architecture-only, not a hardware qualification or launch permission.
+    pilotArchitectureMatch: capability === "12.0",
+  };
+}
+
 function check(condition, reason) {
   if (!condition) throw new Error(reason);
 }
@@ -105,6 +131,8 @@ export function buildProfile({ engine, model, provider = "blackwell-local", port
     engine,
     model,
     provider,
+    requiredComputeCapability: "12.0",
+    requiredSmTarget: "sm_120",
     port,
     slots,
     contextPerSlot: context,
@@ -353,6 +381,7 @@ async function main() {
   const publicGpu = {
     name: gpu.name,
     capability: gpu.capability,
+    ...describeCudaArchitecture(gpu.capability),
     driver: gpu.driver,
     totalMiB: gpu.totalMiB,
     freeMiB: gpu.freeMiB,

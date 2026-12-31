@@ -1,0 +1,64 @@
+# CUDA architecture and backend profiles (separate compatibility matrix)
+
+This optional NVIDIA-specific profile description is separate from generic T3 and its AMD/CPU paths. The app does not compile CUDA kernels or change GPU drivers, install an engine, select a model, allocate an accelerator, or automatically enable this profile. The engine's kernel build and exact model matter more than a count of CUDA cores. The only measured CUDA pilot below is on one SM 12.0 laptop. Do not apply its context/slot/memory settings to other architectures by default.
+
+## Hardware reporting and compute capability
+
+- **CUDA cores** are hardware execution resources, not the compute capability or a software version. Tensor Cores are separate matrix-multiplication hardware; actual use depends on kernel, datatype and model format. Neither nominal CUDA core count nor marketing AI TOPS predicts end-to-end model throughput.
+- **Compute capability** (CC) defines the supported hardware features and instruction target. CC 12.0 corresponds to `sm_120`, not CUDA Toolkit 12.0. A GPU architecture family may have multiple distinct CC values and targets.
+- **Driver, CUDA runtime, and toolkit** are separate versions. The CUDA version in `nvidia-smi` is driver-reported support, not proof that a matching toolkit/compiler is installed or that an inference binary was built for a particular target. Inspect the engine build and linked runtime separately. A cubin compiled for an older major SM target is not a native binary for a different major target; compatible PTX may allow JIT, but that is not evidence of an optimized or compatible inference stack.
+- **VRAM capacity** is independent of CC and nominal chip name. Admission needs actual telemetry (total and currently free VRAM, other allocations, host RAM), model weights, KV/recurrent state, scratch buffers, and headroom. Benchmark peak memory and thermals rather than using a core-count multiplier. Laptop power limits matter.
+
+Selected examples from NVIDIA's [GPU compute capability table](https://developer.nvidia.com/cuda/gpus) and [CUDA programming guide](https://docs.nvidia.com/cuda/cuda-programming-guide/01-introduction/cuda-platform.html):
+
+| Architecture                                         | Selected compute capability / binary target | This T3 profile                                              |
+| ---------------------------------------------------- | ------------------------------------------- | ------------------------------------------------------------ |
+| Turing                                               | 7.5 / `sm_75`                               | Not tested; refuse                                           |
+| Ampere                                               | 8.0 / `sm_80`, 8.6 / `sm_86`, 8.7 / `sm_87` | Not tested; refuse                                           |
+| Ada Lovelace                                         | 8.9 / `sm_89`                               | Not tested; refuse                                           |
+| Hopper                                               | 9.0 / `sm_90`                               | Not tested; refuse                                           |
+| Blackwell (selected data-center devices)             | 10.0 / `sm_100`, 10.3 / `sm_103`            | Not tested; refuse, even though family is Blackwell          |
+| Blackwell (selected GeForce and workstation devices) | 12.0 / `sm_120`                             | Architecture matches; one measured laptop/model profile only |
+| Blackwell (selected other devices)                   | 12.1 / `sm_121`                             | Not tested; refuse                                           |
+| Other, unknown or unavailable CC                     | No inferred target                          | Refuse                                                       |
+
+This is a selected matrix, not an exhaustive binary compatibility table or proof of driver compatibility. Consult [NVIDIA's Blackwell compatibility guide](https://docs.nvidia.com/cuda/blackwell-compatibility-guide/) and [nvcc guide](https://docs.nvidia.com/cuda/cuda-compiler-driver-nvcc/) for exact supported targets including architecture/family-specific variants; this profile does not assume `sm_120a`/`sm_120f` kernels merely because `sm_120` is reported. CUDA 12.8 introduced native Blackwell support; verify each engine's own required toolkit/runtime and driver version before installation or rebuild. Do not select a different binary solely because the CC looks numerically larger.
+
+## Measured laptop and separate model profiles
+
+The test device reported **NVIDIA GeForce RTX 5070 Laptop GPU, CC 12.0 (`sm_120`), 12,231 MiB total VRAM**, with driver `620.85.02` and driver-reported CUDA UMD 13.5. The CPU was Ryzen AI 9 465, with 32 GB-class system RAM. VRAM is the actual device telemetry here, not an assertion about every RTX 5070 laptop SKU. No toolkit installation or binary rebuild is implied by that driver report. The laptop observations must be revalidated on another machine, engine build, driver, model file or quantization.
+
+The opt-in [bootstrap](local-qwen-backend.md) has a dedicated **Qwen3.5-4B Q4_K_M GGUF** llama-server profile, 4096 tokens per independent slot, BF16 K/V, all layers on CUDA, no reasoning for small mechanical leaves, and 16 slots by default. Conservative free-VRAM launch floors and host-memory checks depend on slot tier; 16 slots are 65,536 aggregate server context, not per leaf. The profile's `requiredComputeCapability` and `requiredSmTarget` are explicit; the plan output includes detected `architecture`, `smTarget` and `pilotArchitectureMatch`. That last flag indicates only a matching architecture; it is **not** model, kernel, capacity, benchmark or launch qualification. The existing SM, memory and resident-model guards remain controlling. Observe whether the exact compiled engine actually supports the hardware and weights before loading it.
+
+A separate four-slot model comparison used the same 4096-token context per slot, BF16 K/V, reasoning budget zero, 2 GiB configured cache, same scoped fixture set and independent diagnostic rubric. These are **observations**, not additional launch profiles. Aggregate output is across the wave; native rate is median per-request engine decode, not aggregate throughput. Memory is sampled GPU usage (not peak allocation).
+
+| Model/quantization   | Tool fixture pass | Qualitative supported | Aggregate output tok/s | Median native decode tok/s | Max sampled VRAM MiB |
+| -------------------- | ----------------: | --------------------: | ---------------------: | -------------------------: | -------------------: |
+| Qwen3.5-4B Q4_K_M    |               7/8 |                   5/8 |                 168.77 |                      68.13 |                4,685 |
+| Qwen3.5-4B Q6_K      |               7/8 |                   5/8 |                 138.54 |                      54.68 |                5,339 |
+| Ornith-1.5-9B Q4_K_M |               8/8 |                   7/8 |                  58.68 |                      32.74 |                6,886 |
+
+The tool fixture had zero unauthorized calls in all three arms. The qualitative fixture is small with a position-biased preference distribution; no cache reset inside an arm. The 9B model appears promising for quality but substantially slower, and the 4B Q6 quantization did not improve this particular matched score. None of these scores establishes broad model superiority, automatic acceptance of real work, or a safe 9B 16-slot tier. Retain a capable parent, independent verification, and genuine abstention; test counterbalanced unseen tasks before promoting another model. The current Q4 launch floors must not be reused for Q6 or Ornith without their own measured memory tiers. The distinct Qwen4-35B-A3B NVFP4 Basalt one-slot compact proposal remains an unmeasured candidate; never overlap it with the llama profile.
+
+## Alternative NVIDIA engines (research only)
+
+The current measured path is llama-server using GGUF. Backend support cannot be inferred from the model family or API facade. These candidates have different formats, batching, kernel support and memory/runtime contracts:
+
+| Candidate                                                                                                     | Public documented capability                                                                                                                                                                                                                                                                                                | Boundary for this pilot                                                                                                                                               |
+| ------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [ExLlamaV3](https://github.com/turboderp-org/exllamav3) + [TabbyAPI](https://github.com/theroyallab/tabbyAPI) | Qwen3.5 support; paged batching and [server options](https://github.com/theroyallab/tabbyAPI/blob/main/docs/02.-Server-options.md)                                                                                                                                                                                          | EXL3 needs compatible source checkpoints/conversion rather than assuming the existing GGUF runs; exact recurrent cache, memory and quality untested here              |
+| [vLLM](https://docs.vllm.ai/en/stable/models/supported_models/)                                               | Qwen3.5 model support; [CUDA GPU installation requirements](https://docs.vllm.ai/en/stable/getting_started/installation/gpu/index.html), [quantization](https://docs.vllm.ai/en/stable/features/quantization/) and [compressor formats](https://docs.vllm.ai/projects/llm-compressor/en/stable/guides/compression_schemes/) | Exact CUDA/SM120 kernels, quantization, model format and measured memory must be qualified; model support does not imply 12 GiB laptop fit or same native receipt API |
+| [TensorRT-LLM](https://nvidia.github.io/TensorRT-LLM/models/supported-models.html)                            | Vendor-supported inference optimization and model matrix                                                                                                                                                                                                                                                                    | No validated exact SM120 Qwen3.5 4B/9B engine build in this pilot; not enabled                                                                                        |
+
+These are possible future isolated, opt-in comparisons, not automatic fallbacks or installed providers. Model architecture, quantization format, exact engine/tokenizer/template, physical resource isolation, authenticated inventory and matching native metrics must be independently verified. The current exact-token native adapter targets a specific llama-server contract; other servers need a separate reviewed adapter rather than assuming equivalent `/slots`, `/apply-template`, `/tokenize`, streaming schema or drain behavior. No unverified provider inherits the current GPU admission or acceptance policy.
+
+## Reproduce safely on an authorized host
+
+Inspect telemetry without launching inference:
+
+```sh
+nvidia-smi --query-gpu=name,compute_cap,memory.total,memory.free,driver_version --format=csv
+node scripts/local-blackwell-profile.mjs plan --engine llama --model EXACT_ALIAS --gpu 0 --slots 16
+```
+
+The plan requires functioning NVIDIA telemetry; unknown/absent fields fail closed. Do not repair drivers, stop resident workloads, change CUDA visibility globally, or launch a model just to obtain a plan. Run focused synthetic tests: `node --test scripts/local-blackwell-profile-smoke.mjs`. The architecture table test only verifies classification and rejection by the planner, not physical execution on other SM architectures. For a newly approved compatible provider use matched, counterbalanced tests of real accepted work; record actual model and kernel build, GPU/driver, cold/warm cache, preflight, latency, aggregate and per-request decode, total elapsed, memory/thermals, retries, final independent test passes, and no overlap. Do not promote a throughput-only win.

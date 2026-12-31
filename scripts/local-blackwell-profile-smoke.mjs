@@ -2,6 +2,7 @@ import * as NodeAssert from "node:assert/strict";
 import * as NodeTest from "node:test";
 import {
   buildProfile,
+  describeCudaArchitecture,
   launchArgs,
   launchBlockers,
   parseAvailableRAM,
@@ -168,6 +169,39 @@ NodeTest.test(
     NodeAssert.equal(
       verifyLlamaMetadata(profile, busy).suggestedMaxConcurrentIndependentRequests,
       0,
+    );
+  },
+);
+
+NodeTest.test(
+  "architecture labels distinguish SM targets without qualifying untested devices",
+  () => {
+    NodeAssert.deepEqual(describeCudaArchitecture("12.0"), {
+      architecture: "Blackwell",
+      smTarget: "sm_120",
+      pilotArchitectureMatch: true,
+    });
+    for (const [cap, target] of [
+      ["7.5", "sm_75"],
+      ["8.6", "sm_86"],
+      ["8.9", "sm_89"],
+      ["9.0", "sm_90"],
+      ["10.0", "sm_100"],
+      ["12.1", "sm_121"],
+    ]) {
+      NodeAssert.equal(describeCudaArchitecture(cap).smTarget, target);
+      NodeAssert.equal(describeCudaArchitecture(cap).pilotArchitectureMatch, false);
+      NodeAssert.ok(launchBlockers(profile, { ...gpu, capability: cap }, 32768, 0).length > 0);
+    }
+    NodeAssert.deepEqual(describeCudaArchitecture("99.9"), {
+      architecture: null,
+      smTarget: null,
+      pilotArchitectureMatch: false,
+    });
+    NodeAssert.equal(profile.requiredComputeCapability, "12.0");
+    NodeAssert.equal(profile.requiredSmTarget, "sm_120");
+    NodeAssert.ok(
+      launchBlockers(profile, { ...gpu, totalMiB: 8192, freeMiB: 8000 }, 32768, 0).length > 0,
     );
   },
 );
