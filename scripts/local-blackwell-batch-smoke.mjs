@@ -423,3 +423,37 @@ NodeTest.test(
     }
   },
 );
+
+NodeTest.test(
+  "explicit parent system prompt matches an existing lane; status telemetry cannot control inference",
+  async () => {
+    const batch = { ...tasks(), systemPrompt: "Exact authorized local parent system message." };
+    const transport = harness();
+    const seen = [];
+    let observedPrompt;
+    const json = async (route, payload) => {
+      if (route === "/apply-template") observedPrompt = payload.messages[0].content;
+      return transport.json(route, payload);
+    };
+    const result = await runWave({
+      batch,
+      profile,
+      run: true,
+      ...transport,
+      json,
+      onEvent: (event) => {
+        seen.push(event);
+        if (event.type === "worker_progress") throw new Error("observer failure");
+      },
+    });
+    NodeAssert.equal(observedPrompt, batch.systemPrompt);
+    NodeAssert.equal(result.results[0].status, "expected_exact");
+    NodeAssert.deepEqual(
+      seen.map((event) => event.type),
+      ["batch_start", "worker_start", "worker_progress", "worker_done", "batch_done"],
+    );
+    NodeAssert.ok(!JSON.stringify(seen).includes(batch.systemPrompt));
+    NodeAssert.ok(!JSON.stringify(seen).includes("Synthetic label and values"));
+    NodeAssert.equal(seen.find((event) => event.type === "worker_done").finishReason, "eos");
+  },
+);

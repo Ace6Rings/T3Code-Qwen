@@ -63,7 +63,7 @@ Smoke tests: `node --test scripts/local-blackwell-profile-smoke.mjs`. The live p
 
 For an already-authorized, dedicated llama-server profile, `scripts/local-blackwell-batch.mjs` provides an explicit one-wave leaf adapter for mechanical record tasks. It never calls OpenCode's normal coding/session/tool APIs, sends no tools or conversation history, and does not modify files, authorize edits, automatically retry or fall back. A capable parent still owns scope, reasoning-heavy decisions and independent functional/semantic acceptance. There is no change to the app's default behavior.
 
-The parent supplies one shared bounded schema and up to the configured number of independent tasks. Use a small set of meaningful fields or closed blocker/evidence labels rather than unrestricted narrative. Example synthetic fixture (the optional expected object is checked independently and is **not** sent to the model):
+The parent supplies one shared bounded schema and up to the configured number of independent tasks. An optional bounded `systemPrompt` lets an authorized parent match an existing text-only lane's exact system instructions; it does not add tools, history or any authority. The programmatic wave also offers advisory numeric/status events (start, visible progress, terminal and batch totals) which cannot control inference and never include prompt or candidate text. Use a small set of meaningful fields or closed blocker/evidence labels rather than unrestricted narrative. Example synthetic fixture (the optional expected object is checked independently and is **not** sent to the model):
 
 ```json
 {
@@ -113,7 +113,22 @@ No raw text, model responses or credentials are persisted by the adapter. Its st
 
 ### Native canary and verification boundary
 
-On the same approved Qwen3.5-4B CUDA service at 16 slots, a synthetic native single leaf rendered/tokenized to exactly 95 IDs. The first parser attempt refused the unexpected partial slot sentinel and the associated task was confirmed released. In the second explicit canary, the native engine streamed the expected object, then reported actual slot 1, 95 evaluated prompt tokens, 7 generated tokens, eos and no truncation. Its native per-request decode rate was 55.71 tokens/s (107.694ms); observed request time was about 358ms including prefill/HTTP and full-stream consumption. The parser initially rejected the partial slot sentinel, was adjusted to accept -1 only on partial frames, and successfully replayed the **exact captured native wire** offline with the expected-value and actual-count gates. A final corrected live multi-request or matched speed trial has **not** been run; no claim that this leaf adapter is faster than the existing chat dispatcher or that it provides authenticated physical drain.
+On the same approved Qwen3.5-4B CUDA service at 16 slots, a synthetic native single leaf rendered/tokenized to exactly 95 IDs. The first parser attempt refused the unexpected partial slot sentinel and the associated task was confirmed released. In the second explicit canary, the native engine streamed the expected object, then reported actual slot 1, 95 evaluated prompt tokens, 7 generated tokens, eos and no truncation. Its native per-request decode rate was 55.71 tokens/s (107.694ms); observed request time was about 358ms including prefill/HTTP and full-stream consumption. The parser initially rejected the partial slot sentinel, was adjusted to accept -1 only on partial frames, and successfully replayed the **exact captured native wire** offline with the expected-value and actual-count gates. The corrected parser subsequently ran as part of one supervised matched four-worker live test below; no authenticated physical-drain attestation is claimed.
+
+### Matched four-worker native vs chat canary
+
+On the same dedicated Qwen3.5-4B CUDA model, run one four-worker wave in each lane sequentially (existing authenticated chat dispatcher first, native wave second). Both used the same parent-owned facts, exact schema and system/user text, 96-token request caps and 214 actual input tokens per task; both produced the same 125 aggregate completion tokens and four exact expected records. The native lane reported four distinct terminal slot IDs, full native usage coverage and no unknown result. All 16 configured slots were reported idle before/between/after the waves.
+
+| Metric                                           | Existing chat | Native exact-token leaf |
+| ------------------------------------------------ | ------------: | ----------------------: |
+| External wall (including preparation and launch) |       2.019 s |                 1.767 s |
+| Generation aggregate output tokens/s             |         65.50 |                   77.76 |
+| Preflight-inclusive internal output tokens/s     |         65.10 |                   76.99 |
+| Median native per-request decode tokens/s        |         19.43 |                   25.08 |
+| Median first visible token latency               |       0.341 s |                 0.395 s |
+| Independently exact synthetic expected records   |           4/4 |                     4/4 |
+
+This single ordered fixture observed lower total wall time for native, despite slower TTFT; it does not isolate cache/order or establish a universal throughput or model-quality improvement. Keep the normal chat lane as default until repeated matched accepted-task tests justify changing it. The optional native lane still has no automatic fallback or retries.
 
 For comparison, a separate synthetic 16-way constrained record-label workload via the existing chat dispatcher achieved 459.69 aggregate output tok/s and 38.79 median native per-request decode tok/s, with 16/16 exact schema fixture matches. Those metrics describe two different rates on that workload and cannot be treated as one agent's decode speed or attributed to this adapter. Compare matched end-to-end accepted task counts and p95 request latency with independently checked real tasks before increasing concurrency; 8 slots may be preferable for latency-sensitive work.
 

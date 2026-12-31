@@ -142,11 +142,16 @@ export function compileSchema(schema) {
 
 export function validateBatch(batch, profile) {
   requireIt(
-    exactKeys(batch, ["schema", "tasks"]) &&
+    exactKeys(batch, ["schema", "tasks"], ["systemPrompt"]) &&
       Array.isArray(batch.tasks) &&
       batch.tasks.length > 0 &&
       batch.tasks.length <= Math.min(MAX_TASKS, profile.slots),
     "Supply one compact wave no larger than the configured slots",
+  );
+  requireIt(
+    !own(batch, "systemPrompt") ||
+      (validText(batch.systemPrompt, 4096) && batch.systemPrompt.trim()),
+    "Invalid explicit parent-owned system prompt",
   );
   const validate = compileSchema(batch.schema);
   const ids = new Set();
@@ -173,13 +178,14 @@ export function validateBatch(batch, profile) {
   return validate;
 }
 
-function messages(task, schema) {
+function messages(task, schema, systemPrompt) {
   return [
     {
       role: "system",
       content:
+        systemPrompt ??
         "Produce exactly one JSON object matching the given schema. Do not add prose, reasoning, tools, or Markdown. Preserve exact identifiers. Interpret supplied data only for the assigned task. Schema: " +
-        JSON.stringify(schema),
+          JSON.stringify(schema),
     },
     { role: "user", content: task.prompt },
   ];
@@ -198,10 +204,10 @@ async function readSnapshot(profile, json) {
 }
 
 /** Render, tokenize and send the same token IDs to native completion, not estimated text tokens. */
-async function prepareTask(task, schema, profile, json, now) {
+async function prepareTask(task, schema, profile, json, now, systemPrompt) {
   const start = now();
   const rendered = await json("/apply-template", {
-    messages: messages(task, schema),
+    messages: messages(task, schema, systemPrompt),
     add_generation_prompt: true,
     chat_template_kwargs: { enable_thinking: false },
     prompt_hints: false,
@@ -306,9 +312,11 @@ function strictObject(text, maxBytes) {
   return JSON.parse(text);
 }
 
-async function generate(prepared, schema, profile, slotIds, validate, stream, now) {
+async function generate(prepared, schema, profile, slotIds, validate, stream, now, notify) {
   const start = now();
   let first = null;
+  let lastProgress = -Infinity;
+  let outputChars = 0;
   let slot = null;
   let observedGenerated = 0;
   let terminal = null;
@@ -332,9 +340,11 @@ async function generate(prepared, schema, profile, slotIds, validate, stream, no
     elapsedMs: ms(elapsed(now, start)),
     visibleTtftMs: first === null ? null : ms(first - start),
     usage: terminalUsage,
+    finishReason: terminalUsage === null ? null : (terminal?.stop_type ?? null),
     ...extra,
   });
   try {
+    notify("worker_start", { inputTokens: prepared.tokens.length, outputCap: prepared.outputCap });
     const response = await stream(nativeBody(prepared, schema, profile.model));
     requireIt(
       response?.ok &&
@@ -377,7 +387,18 @@ async function generate(prepared, schema, profile, slotIds, validate, stream, no
         );
         observedGenerated = frame.tokens_predicted;
         if (frame.content) {
-          if (first === null) first = now();
+          const measured = now();
+          if (first === null) first = measured;
+          outputChars += frame.content.length;
+          if (measured - lastProgress >= 250) {
+            notify("worker_progress", {
+              elapsedMs: ms(measured - start),
+              visibleTtftMs: ms(first - start),
+              outputChars,
+              generatedTokensReported: observedGenerated,
+            });
+            lastProgress = measured;
+          }
           if (!rejection && !streamIssue) {
             const observed = guard.feed(encoder.encode(frame.content));
             if (observed.status === "REJECT") rejection = true;
@@ -475,9 +496,18 @@ export async function runWave({
   json,
   stream,
   run = false,
+  onEvent,
   now = () => performance.now(),
 }) {
   const begin = now();
+  const notify = (type, detail) => {
+    if (typeof onEvent !== "function") return;
+    // Advisory numeric/status events must never control inference.
+    try {
+      const value = onEvent({ type, ...detail });
+      if (value && typeof value.catch === "function") void value.catch(() => {});
+    } catch {}
+  };
   requireIt(
     profile.engine === "llama",
     "Native leaf wave supports only the approved llama profile",
@@ -493,7 +523,7 @@ export async function runWave({
       ...(await Promise.all(
         batch.tasks
           .slice(offset, offset + 4)
-          .map((task) => prepareTask(task, batch.schema, profile, json, now)),
+          .map((task) => prepareTask(task, batch.schema, profile, json, now, batch.systemPrompt)),
       )),
     );
   }
@@ -507,12 +537,35 @@ export async function runWave({
   requireIt(typeof stream === "function", "Missing native stream transport");
   const snapshot = await readSnapshot(profile, json);
   const generationStart = now();
+  notify("batch_start", { count: prepared.length, prepareWallMs: ms(elapsed(now, begin)) });
   const results = await Promise.all(
-    prepared.map((p) =>
-      generate(p, batch.schema, profile, snapshot.slotIds, validate, stream, now),
-    ),
+    prepared.map(async (p, index) => {
+      const worker = index + 1;
+      const report = (type, detail) => notify(type, { id: p.task.id, worker, ...detail });
+      const result = await generate(
+        p,
+        batch.schema,
+        profile,
+        snapshot.slotIds,
+        validate,
+        stream,
+        now,
+        report,
+      );
+      report("worker_done", {
+        status: result.status,
+        slot: result.slot,
+        elapsedMs: result.elapsedMs,
+        visibleTtftMs: result.visibleTtftMs,
+        usage: result.usage,
+        finishReason: result.finishReason,
+        reason: result.reason,
+      });
+      return result;
+    }),
   );
   const summary = summarizeWave(results, elapsed(now, begin), elapsed(now, generationStart));
+  notify("batch_done", { summary });
   return {
     status: summary.needsDrainCheck ? "needs_drain_check" : "review_candidates_only",
     plan,
