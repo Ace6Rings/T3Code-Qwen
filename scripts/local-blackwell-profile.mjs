@@ -6,9 +6,9 @@ import * as NodePath from "node:path";
 import * as NodeNet from "node:net";
 import * as NodeOS from "node:os";
 import * as NodeUtil from "node:util";
+import { readLocalJson } from "./local-blackwell-http.mjs";
 
 const MIB = 1024 * 1024;
-const MAX_RESPONSE = 2 * MIB;
 // Conservative launch floors, rounded up from one laptop's observed allocation
 // snapshots plus headroom. They are not predictions of all models or peak usage.
 const LLAMA_FLOORS = new Map([
@@ -260,7 +260,7 @@ function hostTelemetry(index) {
   return { gpu, availableRAMMiB, computeMiB };
 }
 
-function keyFileContents(path) {
+export function keyFileContents(path) {
   check(NodePath.isAbsolute(path), "API key file must be an absolute path");
   const stat = NodeFS.lstatSync(path);
   check(
@@ -279,21 +279,7 @@ function keyFileContents(path) {
 }
 
 async function readJson(port, route, key) {
-  const response = await fetch(`http://127.0.0.1:${port}${route}`, {
-    method: "GET",
-    headers: { Authorization: `Bearer ${key}` },
-    redirect: "error",
-    signal: AbortSignal.timeout(3000),
-  });
-  check(response.ok && response.body, "Local metadata request failed");
-  const chunks = [];
-  let size = 0;
-  for await (const chunk of response.body) {
-    size += chunk.byteLength;
-    check(size <= MAX_RESPONSE, "Unexpectedly large local metadata response");
-    chunks.push(chunk);
-  }
-  return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  return readLocalJson(port, route, key, undefined, 3000);
 }
 
 async function checkPort(port) {

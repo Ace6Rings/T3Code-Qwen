@@ -58,3 +58,63 @@ A synthetic fixed 24-task batch on a Ryzen AI 9 465, 32 GB-class RAM and RTX 507
 A second 48-task sweep reached 5.265 tasks/s at 16 slots versus 4.866 at 12, 5.040 at 20 and 5.108 at 24. Exact results were only 28/48 at 16 (29/48 at 12/20/24). Typical before/after GPU allocation snapshots for 16 slots were about 6.9 GiB, and about 8.3 GiB for 24, not measured peak usage. A further 16-way streaming canary had no exact output-schema matches despite valid JSON; constrained grammar with independent shape validation then yielded 16/16 exact on that simple schema fixture. This does not establish semantic correctness on harder tasks. **This is throughput evidence only**: no correctness gain, proof of safe automated edits, Basalt acceleration, or T3 end-to-end latency improvement. The launch floors add conservative headroom to observed allocation, but actual memory, quality and model fit vary. Keep independent verification and re-run matched acceptance before enabling for real tasks.
 
 Smoke tests: `node --test scripts/local-blackwell-profile-smoke.mjs`. The live probe can be tested without interrupting an existing dedicated local server. The foreground launcher is a separate opt-in experiment and still needs a supervised cold-start acceptance run with the selected build and model.
+
+## Compact text-only worker wave (optional, separate from normal T3 sessions)
+
+For an already-authorized, dedicated llama-server profile, `scripts/local-blackwell-batch.mjs` provides an explicit one-wave leaf adapter for mechanical record tasks. It never calls OpenCode's normal coding/session/tool APIs, sends no tools or conversation history, and does not modify files, authorize edits, automatically retry or fall back. A capable parent still owns scope, reasoning-heavy decisions and independent functional/semantic acceptance. There is no change to the app's default behavior.
+
+The parent supplies one shared bounded schema and up to the configured number of independent tasks. Use a small set of meaningful fields or closed blocker/evidence labels rather than unrestricted narrative. Example synthetic fixture (the optional expected object is checked independently and is **not** sent to the model):
+
+```json
+{
+  "schema": {
+    "type": "object",
+    "properties": { "value": { "type": "string", "enum": ["red", "blue"] } },
+    "required": ["value"],
+    "additionalProperties": false
+  },
+  "tasks": [
+    {
+      "id": "fixture",
+      "prompt": "The label is red. Return its exact value.",
+      "maxOutputTokens": 32,
+      "expected": { "value": "red" }
+    }
+  ]
+}
+```
+
+Only a deliberately restricted schema subset is supported: exact required object fields with no extras, bounded arrays, bounded strings or finite enums, bounded numbers/integers, and booleans. Unsupported keywords, duplicate keys, excessive complexity/count/bytes, and expected fixtures that violate their own schema are refused. The shared schema supplies a compact, consistent system prefix. Model output is a proposed record only; passing syntax, shape or a synthetic expected value does not prove semantic correctness or permission to act.
+
+```sh
+# Default is PREPARE ONLY: metadata, template rendering and tokenization; no generation.
+node scripts/local-blackwell-batch.mjs --model EXACT_ALIAS --slots 16 --port 8081 \
+  --tasks /absolute/approved/tasks.json --key-file /absolute/private/api-key \
+  --lock-file /absolute/shared-batch.lock
+
+# Add --run only in a supervised dedicated idle window, with the same lock path
+# used by every cooperating worker dispatcher on that host.
+node scripts/local-blackwell-batch.mjs --model EXACT_ALIAS --slots 16 --port 8081 \
+  --tasks /absolute/approved/tasks.json --key-file /absolute/private/api-key \
+  --lock-file /absolute/shared-batch.lock --run
+```
+
+The adapter talks directly to IPv4 loopback, not inherited proxy agents, and never follows redirects. It checks authenticated exact model/slot metadata first, renders each prompt with the local chat template and thinking disabled, and obtains actual token IDs from the local tokenizer. The per-task input limit is 3,200, with an explicit output cap at most 768 and 128 reserved context tokens. Every task must fit before **any** inference occurs. All tasks use the exact counted ID arrays as native `/completion` prompts, not an estimated/rewritten chat request. This follows the [llama.cpp b13837 native server contract](https://github.com/ggml-org/llama.cpp/blob/b13837/tools/server/README.md) and does not assume arbitrary engine compatibility. The renderer/tokenizer calls add a small CPU-side admission cost; the native result must still confirm exact actual prompt count. Oversized work is refused, not truncated. The server's prediction cap can overrun slightly on partial multibyte characters; actual over-budget or truncated output is rejected and accounted, not silently accepted.
+
+After prepare, a second exact idle snapshot admits at most one wave; no queued reuse or retries. The Linux cooperative flock must be shared by all cooperating clients; it is not a GPU reservation against unrelated clients. The native request uses a parent-owned `json_schema`, but no native grammar compilation/sampler activation is attested by this endpoint. Raw visible text is independently checked for ordered complete SSE, exact model and terminal slot, monotonic native token accounting, normal eos finish, nontruncated output, no duplicate JSON keys, bounded schema and (where provided) exact expected object. In b13837 the partial native SSE can report slot ID -1; that does not supply assignment or physical drain evidence. The actual terminal slot must be in the verified snapshot. A malformed, unknown, timeout or partial result produces `needs_drain_check`; the caller must independently verify relevant physical release before another batch. No automatic retry, fabricated native receipt, global capacity claim, or new permission gate bypass. Both route/slot occupancy and terminal frame are advisory snapshots, not trusted physical-release attestations.
+
+The returned numeric report deliberately distinguishes:
+
+- **Per-request** visible TTFT (client dispatch to first nonempty content), elapsed time, native decode tokens/s and ms if actually supplied, and authoritative generated/prompt token counts.
+- **Aggregate native generated tokens/s:** sum of accounted output tokens divided by actual generation-wave wall time, not the sum of native per-request rates. End-to-end aggregate also includes all preparation and verification. Any unknown native usage makes both aggregate rates unavailable.
+- **Effective output quality:** shape-valid tasks/s and exact synthetic expected-result tasks/s, each across the entire wall interval; not engineering acceptance or correctness of unverified real-task claims.
+
+No raw text, model responses or credentials are persisted by the adapter. Its stdout contains candidate records and numeric diagnostics for the trusted caller; keep it private. A report-only drain blocker is not a persistent cross-process lease and does not settle the existing bridge/LeafBudget authorities.
+
+### Native canary and verification boundary
+
+On the same approved Qwen3.5-4B CUDA service at 16 slots, a synthetic native single leaf rendered/tokenized to exactly 95 IDs. The first parser attempt refused the unexpected partial slot sentinel and the associated task was confirmed released. In the second explicit canary, the native engine streamed the expected object, then reported actual slot 1, 95 evaluated prompt tokens, 7 generated tokens, eos and no truncation. Its native per-request decode rate was 55.71 tokens/s (107.694ms); observed request time was about 358ms including prefill/HTTP and full-stream consumption. The parser initially rejected the partial slot sentinel, was adjusted to accept -1 only on partial frames, and successfully replayed the **exact captured native wire** offline with the expected-value and actual-count gates. A final corrected live multi-request or matched speed trial has **not** been run; no claim that this leaf adapter is faster than the existing chat dispatcher or that it provides authenticated physical drain.
+
+For comparison, a separate synthetic 16-way constrained record-label workload via the existing chat dispatcher achieved 459.69 aggregate output tok/s and 38.79 median native per-request decode tok/s, with 16/16 exact schema fixture matches. Those metrics describe two different rates on that workload and cannot be treated as one agent's decode speed or attributed to this adapter. Compare matched end-to-end accepted task counts and p95 request latency with independently checked real tasks before increasing concurrency; 8 slots may be preferable for latency-sensitive work.
+
+Low-memory verification: `node --test --test-concurrency=1 scripts/local-blackwell-batch-smoke.mjs scripts/local-blackwell-profile-smoke.mjs`. Synthetic direct-socket, grammar-request, exact-token, schema/duplicate, monotonic terminal, timeout and lock tests do not start a real model.
