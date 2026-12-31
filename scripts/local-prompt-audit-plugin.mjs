@@ -13,7 +13,7 @@ export default Plugin.define({id:'t3-local-prompt-audit', async setup(ctx) {
       let session=sessions.get(event.sessionID);
       if(session===undefined){session=++nextSession;sessions.set(event.sessionID,session);if(sessions.size>128) sessions.delete(sessions.keys().next().value);}
       const request=++nextRequest;
-      const audit=await auditLocalRequestShape(event.request);
+      const audit=await auditLocalRequestShape(event.request,{loopAdvisory:ctx.options.loopAdvisory===true});
       if(audit) console.info('[local prompt audit] '+JSON.stringify({session,request,...audit}));
       else console.info('[local prompt audit] '+JSON.stringify({session,request,unavailable:1}));
     } catch { /* optional measurement may not block actual request */ }
