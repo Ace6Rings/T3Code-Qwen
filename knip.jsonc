@@ -37,6 +37,11 @@
         "fixtures/*/*.js",
         "generate-mobile-wrapped.ts",
         "knip-schemas.ts",
+        // The optional CUDA bootstrap and its dependency-free smoke are invoked directly.
+        "local-blackwell-batch.mjs",
+        "local-blackwell-batch-smoke.mjs",
+        "local-blackwell-profile.mjs",
+        "local-blackwell-profile-smoke.mjs",
         "linux-after-pack.ts",
         "macos-after-pack.ts",
         "mobile-behavior/fake-fx.ts",

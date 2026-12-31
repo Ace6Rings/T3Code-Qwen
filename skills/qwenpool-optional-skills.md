@@ -1,13 +1,15 @@
 # Optional agent orchestration skills
 
-These two review-only skills are standalone Agent Skills packages, intended for optional discovery. They do not enable a scheduler, context allocator, routing implementation, peer host access, paid service, or automatic installation. Select explicitly where supported; do not load both for unrelated tasks.
+These review-only skills are standalone Agent Skills packages, intended for optional discovery. They do not enable a scheduler, context allocator, routing implementation, peer host access, paid service, or automatic installation. Select explicitly where supported; do not load unrelated skills.
 
 - `qwenpool-orchestrator/SKILL.md`: deterministic routing, scope, resident-worker scheduling, local and hybrid deployment profiles, bounded delegated work, independent acceptance and compact receipts.
 - `parent-context-budget/SKILL.md`: metadata-first on-demand skill/context loading, mandatory context and current-user-state preservation, exact final prompt accounting, resident-session logical tiers and durable compaction checkpoints. Optional companion for sustained direct chat or context-sensitive orchestration.
 
+- `parent-feedback-gate/SKILL.md`: optional Blood-inspired affected-check and compact diagnostic repair workflow. Parent-only and independent-runner controlled; not a compiler driver or native Blood installation. No worker sees it by default.
+
 ## Verification and limitations
 
-Both SKILL.md files pass the skill format validator. Their design draws from controlled synthetic policy checks and scoped implementation experiments; no runtime integration or live feature is included or implied by this documentation. Raw generation throughput alone is not evidence of accepted-work productivity. Require frozen independent quality gates, first-pass acceptance, actual total elapsed time including repair and resource contention, and measured task-specific eligibility before enabling routing or context changes. A single resident model slot does not provide true parallel execution. Preserve the actual latest user instruction and explicit model/effort selections; an ambiguous or unavailable choice must not silently change or discard them. Authorization, trusted tokenizer/capacity attestation, price/quota enforcement, cooperative leases and dispatch revalidation are responsibilities of the runtime integration.
+The original two orchestration skill files passed the skill format validator; the optional feedback helper has focused Python tests. Their design draws from controlled synthetic policy checks and scoped implementation experiments; no runtime integration or live feature is included or implied by this documentation. Raw generation throughput alone is not evidence of accepted-work productivity. Require frozen independent quality gates, first-pass acceptance, actual total elapsed time including repair and resource contention, and measured task-specific eligibility before enabling routing or context changes. A single resident model slot does not provide true parallel execution. Preserve the actual latest user instruction and explicit model/effort selections; an ambiguous or unavailable choice must not silently change or discard them. Authorization, trusted tokenizer/capacity attestation, price/quota enforcement, cooperative leases and dispatch revalidation are responsibilities of the runtime integration.
 
 ## Credits and sources
 
