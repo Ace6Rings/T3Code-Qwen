@@ -1,0 +1,113 @@
+{
+  "version": "accepted-work-v1",
+  "variable": "concurrency",
+  "fixtureSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "acceptanceSha": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+  "resourceDomainSha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "baselineConfigSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "candidateConfigSha": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "taskIds": ["one", "two"],
+  "minimumHeadroomMiB": 256,
+  "maxP95Ms": 2000,
+  "minimumGainPercent": 5,
+  "pairs": [
+    {
+      "order": "AB",
+      "baseline": {
+        "runSha": "0000000000000000000000000000000000000000000000000000000000000001",
+        "configurationSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "wallMs": 1000,
+        "resourceHeadroomMiB": 512,
+        "evidenceComplete": true,
+        "tasks": [
+          {
+            "id": "one",
+            "status": "accepted",
+            "elapsedMs": 800,
+            "attempts": 1,
+            "generatedTokens": 40
+          },
+          {
+            "id": "two",
+            "status": "accepted",
+            "elapsedMs": 900,
+            "attempts": 1,
+            "generatedTokens": 50
+          }
+        ]
+      },
+      "candidate": {
+        "runSha": "0000000000000000000000000000000000000000000000000000000000000002",
+        "configurationSha": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "wallMs": 800,
+        "resourceHeadroomMiB": 512,
+        "evidenceComplete": true,
+        "tasks": [
+          {
+            "id": "one",
+            "status": "accepted",
+            "elapsedMs": 640,
+            "attempts": 1,
+            "generatedTokens": 40
+          },
+          {
+            "id": "two",
+            "status": "accepted",
+            "elapsedMs": 720,
+            "attempts": 1,
+            "generatedTokens": 50
+          }
+        ]
+      }
+    },
+    {
+      "order": "BA",
+      "baseline": {
+        "runSha": "0000000000000000000000000000000000000000000000000000000000000003",
+        "configurationSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "wallMs": 1000,
+        "resourceHeadroomMiB": 512,
+        "evidenceComplete": true,
+        "tasks": [
+          {
+            "id": "one",
+            "status": "accepted",
+            "elapsedMs": 800,
+            "attempts": 1,
+            "generatedTokens": 40
+          },
+          {
+            "id": "two",
+            "status": "accepted",
+            "elapsedMs": 900,
+            "attempts": 1,
+            "generatedTokens": 50
+          }
+        ]
+      },
+      "candidate": {
+        "runSha": "0000000000000000000000000000000000000000000000000000000000000004",
+        "configurationSha": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "wallMs": 800,
+        "resourceHeadroomMiB": 512,
+        "evidenceComplete": true,
+        "tasks": [
+          {
+            "id": "one",
+            "status": "accepted",
+            "elapsedMs": 640,
+            "attempts": 1,
+            "generatedTokens": 40
+          },
+          {
+            "id": "two",
+            "status": "accepted",
+            "elapsedMs": 720,
+            "attempts": 1,
+            "generatedTokens": 50
+          }
+        ]
+      }
+    }
+  ]
+}
