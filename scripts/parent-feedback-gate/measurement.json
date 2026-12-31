@@ -1,0 +1,45 @@
+{
+  "cases": [
+    {
+      "case": "one",
+      "compacted_bytes": 376,
+      "exact_semantic_rows_equal": true,
+      "minified_bytes": 610,
+      "records": 1,
+      "reduction_vs_minified_percent": 38.4,
+      "reduction_vs_verbose_percent": 71.7,
+      "verbose_bytes": 1330
+    },
+    {
+      "case": "four",
+      "compacted_bytes": 694,
+      "exact_semantic_rows_equal": true,
+      "minified_bytes": 1764,
+      "records": 4,
+      "reduction_vs_minified_percent": 60.7,
+      "reduction_vs_verbose_percent": 83.4,
+      "verbose_bytes": 4176
+    },
+    {
+      "case": "twenty_distinct",
+      "compacted_bytes": 3475,
+      "exact_semantic_rows_equal": true,
+      "minified_bytes": 7973,
+      "records": 20,
+      "reduction_vs_minified_percent": 56.4,
+      "reduction_vs_verbose_percent": 82.1,
+      "verbose_bytes": 19409
+    },
+    {
+      "case": "twenty_repeated",
+      "compacted_bytes": 904,
+      "exact_semantic_rows_equal": true,
+      "minified_bytes": 7962,
+      "records": 20,
+      "reduction_vs_minified_percent": 88.6,
+      "reduction_vs_verbose_percent": 95.3,
+      "verbose_bytes": 19398
+    }
+  ],
+  "kind": "synthetic-byte-size-not-token-speed"
+}
