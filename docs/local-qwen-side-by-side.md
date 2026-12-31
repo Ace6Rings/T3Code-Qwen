@@ -6,7 +6,7 @@ This is a test fork of the official `v0.1.18` tag at `54edf6af83e72fefa86c2977af
 
 - `main`: shared backend-neutral exact-model deferred tool schema and deterministic title settings; optional numeric timing event pipeline, off by default. It never infers speed from displayed text.
 - `swift-rdna2`: descendant of `main`, adds the AMD/PolyStrata pilot notes and optional adapter for native timings; no forced engine flags.
-- `basalt-blackwell`: descendant of `main`, adds the NVIDIA/Basalt pilot notes; native decoder rate stays unavailable until that engine's own documented output is independently validated.
+- `basalt-blackwell`: descendant of `main`, adds the NVIDIA/Basalt pilot notes and [opt-in Linux CUDA profile](local-qwen-backend.md); native decoder rate stays unavailable until that engine's own documented output is independently validated.
 
 Commit IDs and source hashes, not moving branch names, define any benchmark arm. Do not copy production profiles, secrets, agent sessions or user repositories into a pilot.
 
@@ -30,7 +30,7 @@ The last command copies the built web application to `apps/server/dist/client` w
 
 ## Profile isolation
 
-Use a new dedicated local-only pilot project and browser profile, on a distinct loopback port. Run the trusted OpenCode 2.7 binary by absolute path, with an empty pilot OpenCode config and dedicated XDG config/data/cache/state; configure *only* the explicitly approved local model and tool permissions. No cloud provider keys, model fallback, browser import, remote MCP or sign-in. Keep the existing installed model/runtime untouched. Set `HOME`/`USERPROFILE` and `APPDATA`/`LOCALAPPDATA` appropriately for the pilot child process where supported; do not change global environment or the original app's profile. Do not supply `OPENCODE_CONFIG_CONTENT` from the original process.
+Use a new dedicated local-only pilot project and browser profile, on a distinct loopback port. Run the trusted OpenCode 2.7 binary by absolute path, with an empty pilot OpenCode config and dedicated XDG config/data/cache/state; configure _only_ the explicitly approved local model and tool permissions. No cloud provider keys, model fallback, browser import, remote MCP or sign-in. Keep the existing installed model/runtime untouched. Set `HOME`/`USERPROFILE` and `APPDATA`/`LOCALAPPDATA` appropriately for the pilot child process where supported; do not change global environment or the original app's profile. Do not supply `OPENCODE_CONFIG_CONTENT` from the original process.
 
 Linux/macOS shell example (Linux is the tested build target, not a claim of macOS validation):
 
