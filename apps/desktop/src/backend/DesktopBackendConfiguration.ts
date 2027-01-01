@@ -29,6 +29,7 @@ import serverPackageJson from "../../../server/package.json" with { type: "json"
 import * as DesktopBackendManager from "./DesktopBackendManager.ts";
 import * as DesktopCliShim from "../app/DesktopCliShim.ts";
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
+import { portableBackendEnvironment } from "../app/PortableProfile.ts";
 import * as DesktopState from "../app/DesktopState.ts";
 import * as DesktopServerExposure from "./DesktopServerExposure.ts";
 import { m } from "../i18n/messages.ts";
@@ -553,22 +554,22 @@ const resolvePrimaryStartConfig = Effect.fn("desktop.backendConfiguration.resolv
       noBrowser: true,
       port: backendExposure.port,
       t3Home: environment.baseDir,
-      host: backendExposure.bindHost,
+      host: environment.portableProfile ? "127.0.0.1" : backendExposure.bindHost,
       desktopBootstrapToken: input.bootstrapToken,
       desktopBootstrapSecret: input.bootstrapSecret,
-      shellEnvironmentPrepared: input.shellEnvironmentPrepared,
-      tailscaleServeEnabled: backendExposure.tailscaleServeEnabled,
+      shellEnvironmentPrepared: environment.portableProfile ? true : input.shellEnvironmentPrepared,
+      tailscaleServeEnabled: environment.portableProfile ? false : backendExposure.tailscaleServeEnabled,
       tailscaleServePort: backendExposure.tailscaleServePort,
       desktopTelemetryFd: 4,
       desktopTelemetryControlFd: 5,
-      desktopAppUpdate: input.desktopAppUpdate,
+      desktopAppUpdate: environment.portableProfile ? false : input.desktopAppUpdate,
       desktopBrowserFd: 6,
       desktopBrowserControlFd: 7,
       ...Option.match(input.resourceMonitorPath, {
         onNone: () => ({}),
         onSome: (resourceMonitorPath) => ({ resourceMonitorPath }),
       }),
-      ...buildObservabilityFragment(input.observabilitySettings),
+      ...(environment.portableProfile ? {} : buildObservabilityFragment(input.observabilitySettings)),
     };
 
     return {
@@ -584,13 +585,13 @@ const resolvePrimaryStartConfig = Effect.fn("desktop.backendConfiguration.resolv
       cwd: environment.backendCwd,
       env: {
         ...backendChildEnvPatch(),
-        __COMPAT_LAYER: withoutWindowsDetectorLayers(hostEnv.__COMPAT_LAYER),
+        ...(environment.portableProfile ? portableBackendEnvironment(environment.portableProfile, hostEnv) : { __COMPAT_LAYER: withoutWindowsDetectorLayers(hostEnv.__COMPAT_LAYER) }),
         ELECTRON_RUN_AS_NODE: "1",
-        T3CODE_DESKTOP_SHELL_DISCOVERY_PENDING: "1",
+        T3CODE_DESKTOP_SHELL_DISCOVERY_PENDING: environment.portableProfile ? "0" : "1",
         T3CODE_CLI_PATH: Option.getOrUndefined(input.cliPath),
         [DESKTOP_HOST_SCOPE_ENV]: input.hostScope,
       },
-      extendEnv: true,
+      extendEnv: environment.portableProfile === undefined,
       bootstrap,
       bootstrapDelivery: "fd3",
       httpBaseUrl: backendExposure.httpBaseUrl,
@@ -920,7 +921,7 @@ export const make = Effect.gen(function* () {
   // Resolve on each restart so toggling wsl-only takes effect without recreating the pool.
   const describePrimary = Effect.gen(function* () {
     const persistedSettings = yield* settings.get;
-    const wslRequested = persistedSettings.wslOnly && persistedSettings.wslBackendEnabled;
+    const wslRequested = environment.portableProfile === undefined && persistedSettings.wslOnly && persistedSettings.wslBackendEnabled;
     // When WSL is unavailable its controls are hidden; fall back to Windows to keep recovery possible.
     const useWsl = wslRequested && (yield* wslEnvironment.isAvailable);
     return { useWsl, wslRequested, distro: persistedSettings.wslDistro };
@@ -957,6 +958,7 @@ export const make = Effect.gen(function* () {
     // The span options depend on each request's port and distro.
     resolveWsl: Effect.fnUntraced(
       function* (input) {
+        if (environment.portableProfile !== undefined) return yield* Effect.die(new Error("WSL backend is disabled in QwenPool portable mode."));
         const shared = yield* sharedInputs;
         const readiness = yield* makeLaunchReadiness;
         return yield* resolveWslStartConfig({ ...shared, ...input, readiness }).pipe(

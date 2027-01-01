@@ -13,6 +13,7 @@ import * as Path from "effect/Path";
 
 import * as DesktopAppSettings from "../settings/DesktopAppSettings.ts";
 import * as DesktopConfig from "./DesktopConfig.ts";
+import { resolvePortableProfile, verifyPortableProfile, type PortableProfile } from "./PortableProfile.ts";
 import { resolveLinuxDesktopEntryName } from "./DesktopEarlyElectronStartup.ts";
 import { resolveDesktopBaseDir, resolveDesktopStateDir } from "./DesktopStatePaths.ts";
 import { isNightlyDesktopVersion } from "../updates/updateChannels.ts";
@@ -46,6 +47,7 @@ export class DesktopEnvironment extends Context.Service<
     readonly homeDirectory: string;
     readonly appDataDirectory: string;
     readonly userDataDirectoryOverride: string | undefined;
+    readonly portableProfile?: PortableProfile;
     readonly baseDir: string;
     readonly configuredT3Home: Option.Option<string>;
     readonly stateDir: string;
@@ -152,14 +154,27 @@ const make = Effect.fn("desktop.environment.make")(function* (
   const homeDirectory = input.homeDirectory;
   const devServerUrl = config.devServerUrl;
   const isDevelopment = Option.isSome(devServerUrl);
-  const appDataDirectory =
-    input.platform === "win32"
+  const portableProfile = Option.isSome(config.qwenpoolPortableRoot)
+    ? resolvePortableProfile({
+        root: config.qwenpoolPortableRoot.value,
+        userData: Option.getOrUndefined(config.userDataDirectoryOverride),
+        t3Home: Option.getOrUndefined(config.t3Home),
+        isPackaged: input.isPackaged,
+        isDevelopment,
+        platform: input.platform,
+        telemetryEnabled: Option.getOrUndefined(config.portableTelemetryEnabled),
+        doNotTrack: Option.getOrUndefined(config.portableDoNotTrack),
+      })
+    : undefined;
+  if (portableProfile !== undefined) verifyPortableProfile(portableProfile);
+  const appDataDirectory = portableProfile?.appData ??
+    (input.platform === "win32"
       ? Option.getOrElse(config.appDataDirectory, () =>
           path.join(homeDirectory, "AppData", "Roaming"),
         )
       : input.platform === "darwin"
         ? path.join(homeDirectory, "Library", "Application Support")
-        : Option.getOrElse(config.xdgConfigHome, () => path.join(homeDirectory, ".config"));
+        : Option.getOrElse(config.xdgConfigHome, () => path.join(homeDirectory, ".config")));
   const baseDir = resolveDesktopBaseDir({
     homeDirectory,
     joinPath: path.join,
@@ -198,11 +213,12 @@ const make = Effect.fn("desktop.environment.make")(function* (
     appVersion: input.appVersion,
     appPath: input.appPath,
     resourcesPath,
-    homeDirectory,
+    homeDirectory: portableProfile?.providerHome ?? homeDirectory,
     appDataDirectory,
-    userDataDirectoryOverride: isDevelopment
+    ...(portableProfile === undefined ? {} : { portableProfile }),
+    userDataDirectoryOverride: portableProfile?.electron ?? (isDevelopment
       ? Option.getOrUndefined(config.userDataDirectoryOverride)
-      : undefined,
+      : undefined),
     baseDir,
     configuredT3Home: config.t3Home,
     stateDir,
@@ -217,7 +233,7 @@ const make = Effect.fn("desktop.environment.make")(function* (
     serverRoot,
     backendEntryPath: path.join(serverRoot, "apps/server/dist/bin.mjs"),
     clientAssetsDir: path.join(serverRoot, "apps/server/dist/client"),
-    backendCwd: input.isPackaged ? homeDirectory : appRoot,
+    backendCwd: portableProfile?.workspace ?? (input.isPackaged ? homeDirectory : appRoot),
     preloadPath: path.join(input.dirname, "preload.cjs"),
     previewPickPreloadPath: path.join(input.dirname, "preview-pick-preload.cjs"),
     compileCachePath: path.join(input.dirname, "compileCache.cjs"),
@@ -228,15 +244,15 @@ const make = Effect.fn("desktop.environment.make")(function* (
     devRemoteT3ServerEntryPath: config.devRemoteT3ServerEntryPath,
     configuredBackendPort: config.configuredBackendPort,
     commitHashOverride: config.commitHashOverride,
-    otlpTracesUrl: config.otlpTracesUrl,
-    otlpMetricsUrl: config.otlpMetricsUrl,
-    otlpLogsUrl: config.otlpLogsUrl,
+    otlpTracesUrl: portableProfile ? Option.none() : config.otlpTracesUrl,
+    otlpMetricsUrl: portableProfile ? Option.none() : config.otlpMetricsUrl,
+    otlpLogsUrl: portableProfile ? Option.none() : config.otlpLogsUrl,
     otlpExportIntervalMs: config.otlpExportIntervalMs,
-    otlpHeaders: config.otlpHeaders,
+    otlpHeaders: portableProfile ? Option.none() : config.otlpHeaders,
     otlpProtocol: config.otlpProtocol,
     branding,
     displayName,
-    appUserModelId: Option.getOrElse(config.appUserModelIdOverride, () =>
+    appUserModelId: portableProfile ? "com.ace6rings.t3code.qwenpool.portable" : Option.getOrElse(config.appUserModelIdOverride, () =>
       isDevelopment ? "com.t3tools.t3code.dev" : "com.t3tools.t3code",
     ),
     linuxDesktopEntryName: resolveLinuxDesktopEntryName(isDevelopment),

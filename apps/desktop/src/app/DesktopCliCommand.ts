@@ -565,6 +565,7 @@ export const make = Effect.gen(function* () {
   );
 
   const install: DesktopCliCommand["Service"]["install"] = Effect.gen(function* () {
+    if (environment.portableProfile !== undefined) return yield* fail("Global CLI installation is disabled in QwenPool portable mode.");
     if (!environment.isPackaged) return yield* fail("The t3 command needs an installed app.");
     const distro = yield* wslDistro;
     if (Option.isSome(distro)) return yield* runInWsl(distro.value, "install");
@@ -670,6 +671,7 @@ export const make = Effect.gen(function* () {
   }).pipe(Effect.withSpan("desktop.cliCommand.install"));
 
   const uninstall: DesktopCliCommand["Service"]["uninstall"] = Effect.gen(function* () {
+    if (environment.portableProfile !== undefined) return yield* fail("Global CLI removal is disabled in QwenPool portable mode.");
     // A first launch put off for the shell PATH must not bring back what the user removed.
     yield* fs.writeFileString(firstLaunchMarker, "").pipe(Effect.ignore);
     const distro = yield* wslDistro;
@@ -696,6 +698,7 @@ export const make = Effect.gen(function* () {
   // One at a time, so Settings and onboarding cannot both append the line.
   const addToPathPermit = yield* Semaphore.make(1);
   const addToPath: DesktopCliCommand["Service"]["addToPath"] = Effect.gen(function* () {
+    if (environment.portableProfile !== undefined) return yield* fail("Global PATH changes are disabled in QwenPool portable mode.");
     const installed = yield* installedAt;
     if (Option.isNone(installed) || !(yield* leadsHere(installed.value))) {
       return yield* fail("Install the t3 command first.");
@@ -721,7 +724,7 @@ export const make = Effect.gen(function* () {
 
   const installOnFirstLaunch: DesktopCliCommand["Service"]["installOnFirstLaunch"] = Effect.gen(
     function* () {
-      if (!environment.isPackaged || (yield* exists(firstLaunchMarker))) return;
+      if (environment.portableProfile !== undefined || !environment.isPackaged || (yield* exists(firstLaunchMarker))) return;
       // Mark first so a failed or removed install is never retried behind the user's back.
       yield* fs.writeFileString(firstLaunchMarker, "");
       if (!freshInstall) {

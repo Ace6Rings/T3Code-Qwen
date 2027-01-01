@@ -3,6 +3,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
 import * as Schema from "effect/Schema";
+import type { PortableProfile } from "./PortableProfile.ts";
 
 export class DesktopUserDataInitializationError extends Schema.TaggedError<DesktopUserDataInitializationError>()(
   "DesktopUserDataInitializationError",
@@ -35,11 +36,19 @@ export const resolveUserDataPath = Effect.fn("desktop.userData.resolveUserDataPa
   function* (input: {
     readonly appDataDirectory: string;
     readonly userDataDirectoryOverride?: string | undefined;
+    readonly portableProfile?: PortableProfile;
     readonly isDevelopment: boolean;
     readonly platform: NodeJS.Platform;
   }) {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
+    // Validated packaged portable profile never inspects a legacy profile.
+    if (input.portableProfile !== undefined) {
+      if (input.userDataDirectoryOverride !== input.portableProfile.electron) {
+        throw new Error("Portable Electron profile identity changed.");
+      }
+      return input.portableProfile.electron;
+    }
     if (input.isDevelopment && input.userDataDirectoryOverride !== undefined) {
       return path.resolve(input.userDataDirectoryOverride);
     }

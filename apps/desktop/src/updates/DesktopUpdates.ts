@@ -540,7 +540,7 @@ export const make = Effect.gen(function* () {
         appImage: Option.getOrUndefined(config.appImagePath),
         isDebPackage,
         manualInstall,
-        disabledByEnv: config.disableAutoUpdate,
+        disabledByEnv: config.disableAutoUpdate || environment.portableProfile !== undefined,
         hasUpdateFeedConfig:
           Option.isSome(appUpdateYmlConfig) || mockUpdates || policy.feedUrl !== undefined,
       }),

@@ -38,8 +38,11 @@ export const DesktopConfig = Config.all({
   xdgConfigHome: trimmedString("XDG_CONFIG_HOME"),
   xdgDataHome: trimmedString("XDG_DATA_HOME"),
   t3Home: trimmedString("T3CODE_HOME"),
+  qwenpoolPortableRoot: trimmedString("T3CODE_QWENPOOL_PORTABLE_ROOT"),
+  portableTelemetryEnabled: trimmedString("T3CODE_TELEMETRY_ENABLED"),
+  portableDoNotTrack: trimmedString("DO_NOT_TRACK"),
   devServerUrl: Config.URL("VITE_DEV_SERVER_URL").pipe(Config.option),
-  /** Development only: its own profile, so side-by-side dev windows don't share one or its lock. */
+  /** Development or explicitly validated QwenPool portable release profile. */
   userDataDirectoryOverride: trimmedString("T3CODE_DESKTOP_USER_DATA_DIR"),
   appUserModelIdOverride: trimmedString("T3CODE_DESKTOP_APP_USER_MODEL_ID"),
   devRemoteT3ServerEntryPath: trimmedString("T3CODE_DEV_REMOTE_T3_SERVER_ENTRY_PATH"),

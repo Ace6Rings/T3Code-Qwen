@@ -523,7 +523,10 @@ export const make = Effect.gen(function* () {
     mode: "settings" | "wsl-mode" = "settings",
   ): Effect.Effect<DesktopSettingsChange, DesktopSettingsWriteError> =>
     SynchronizedRef.modifyEffect(settingsRef, (state) => {
-      const nextSettings = update(state.settings);
+      const requested = update(state.settings);
+      const nextSettings = environment.portableProfile === undefined ? requested :
+        (requested.serverExposureMode === "local-only" && !requested.tailscaleServeEnabled && !requested.wslBackendEnabled && !requested.wslOnly
+          ? requested : { ...requested, serverExposureMode: "local-only" as const, tailscaleServeEnabled: false, wslBackendEnabled: false, wslOnly: false });
       const windowsForLaunch = mode !== "wsl-mode" && state.windowsForLaunch;
       if (nextSettings === state.settings && windowsForLaunch === state.windowsForLaunch) {
         return Effect.succeed([settingsChange(state.settings, false), state] as const);
@@ -574,8 +577,10 @@ export const make = Effect.gen(function* () {
           ),
         ),
       );
-      yield* SynchronizedRef.set(settingsRef, { settings, windowsForLaunch: false });
-      return settings;
+      const effective = environment.portableProfile === undefined ? settings :
+        { ...settings, serverExposureMode: "local-only" as const, tailscaleServeEnabled: false, wslBackendEnabled: false, wslOnly: false };
+      yield* SynchronizedRef.set(settingsRef, { settings: effective, windowsForLaunch: false });
+      return effective;
     }).pipe(Effect.withSpan("desktop.settings.load")),
     setMainWindowBounds: Effect.fn("desktop.settings.setMainWindowBounds")(
       function* (bounds, isMaximized) {

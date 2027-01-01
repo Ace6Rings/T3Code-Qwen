@@ -90,3 +90,32 @@ it.effect.each([{ profile: "written by Electron 44.10.0", marker: "44.10.0" }])(
       );
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
+
+
+it.effect("portable release path never imports a legacy profile", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const directory = yield* fs.makeTempDirectoryScoped({ prefix: "t3-portable-release-" });
+    const legacy = path.join(directory, "T3 Code (Alpha)");
+    const root = path.join(directory, "portable");
+    const child = (name: string) => path.join(root, name);
+    const portableProfile = {
+      root, electron: child("electron"), appData: child("appdata"),
+      localAppData: child("localappdata"), t3Home: child("t3home"),
+      providerHome: child("provider-home"), workspace: child("workspace"),
+      skills: child("skills"), opencode: child("opencode"),
+      xdgConfig: child("xdg-config"), xdgData: child("xdg-data"),
+      xdgCache: child("xdg-cache"), temp: child("temp"), bin: child("bin"),
+    };
+    yield* fs.makeDirectory(legacy, { recursive: true });
+    yield* fs.writeFileString(path.join(legacy, "Local State"), "fixture legacy");
+    yield* fs.makeDirectory(portableProfile.electron, { recursive: true });
+    assert.equal(yield* resolveUserDataPath({
+      appDataDirectory: directory, platform: "win32", isDevelopment: false,
+      portableProfile, userDataDirectoryOverride: portableProfile.electron,
+    }), portableProfile.electron);
+    assert.isFalse(yield* fs.exists(path.join(portableProfile.electron, "Local State")));
+    assert.equal(yield* fs.readFileString(path.join(legacy, "Local State")), "fixture legacy");
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);

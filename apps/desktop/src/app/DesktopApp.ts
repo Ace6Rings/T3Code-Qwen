@@ -378,7 +378,9 @@ const bootstrap = Effect.fn("desktop.bootstrap")(function* (backendStarted: bool
     yield* desktopWindow.ensureMain;
   }
   yield* startAppActivation;
-  yield* Effect.forkScoped((yield* DesktopWslBackend.DesktopWslBackend).reconcile);
+  if (environment.portableProfile === undefined) {
+    yield* Effect.forkScoped((yield* DesktopWslBackend.DesktopWslBackend).reconcile);
+  }
 });
 
 const startup = Effect.gen(function* () {

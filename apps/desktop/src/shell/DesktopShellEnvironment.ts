@@ -763,6 +763,15 @@ const PATH_ENV_NAMES: ReadonlyArray<string> = ["PATH", "__MISE_DIFF"];
 /** @public */
 export const make = Effect.gen(function* () {
   const environment = yield* DesktopEnvironment.DesktopEnvironment;
+  if (environment.portableProfile !== undefined) {
+    return DesktopShellEnvironment.of({
+      installIntoProcess: Effect.succeed(false),
+      awaitDiscovery: Effect.succeed(false),
+      awaitUserShellDiscovery: Effect.succeed(false),
+      discoveryFinished: Effect.succeed(true),
+      updates: Stream.empty,
+    });
+  }
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;

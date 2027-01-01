@@ -1,0 +1,123 @@
+{
+  "autoEnableCaller": false,
+  "dailyBaseUrl": "http://127.0.0.1:18769/v1",
+  "dailyModel": "qwenpool/swift-iq3",
+  "maxOutputTokens": 192,
+  "rows": [
+    {
+      "sha256": "8501974ee6b5615355b687e5f4e3806d05628990df8250864cbcbd7d0bab0608",
+      "size": 3287,
+      "source": "skills/local-ai-feature-manager/SKILL.md",
+      "target": "local-ai-feature-manager/SKILL.md"
+    },
+    {
+      "sha256": "a1df4d4cf73b79b7212ad6da4c9a8986933778628010b28d380759ff560df179",
+      "size": 7423,
+      "source": "skills/local-ai-orchestrator/SKILL.md",
+      "target": "local-ai-orchestrator/SKILL.md"
+    },
+    {
+      "sha256": "1302ab04149c4d34e2dc74b3b4ee8a842c89776395a07dd83eccbfc2c97fb988",
+      "size": 4029,
+      "source": "skills/parent-context-budget/references/calibration-report.example.json",
+      "target": "parent-context-budget/references/calibration-report.example.json"
+    },
+    {
+      "sha256": "73e4cd8c4e41cb6a61190b31a6542e0efa56686b268e440224079779657a4c3e",
+      "size": 4898,
+      "source": "skills/parent-context-budget/references/calibration-report.schema.json",
+      "target": "parent-context-budget/references/calibration-report.schema.json"
+    },
+    {
+      "sha256": "4272a224039fa06d6e0f0b8ced6adfec23449d78259299d563e997de5284d883",
+      "size": 9483,
+      "source": "skills/parent-context-budget/references/CALIBRATION.md",
+      "target": "parent-context-budget/references/CALIBRATION.md"
+    },
+    {
+      "sha256": "c2c16eed060f2ad46da44da4b44cd59e50af20204ccfb743652ffffb369d9b6f",
+      "size": 4916,
+      "source": "skills/parent-context-budget/SKILL.md",
+      "target": "parent-context-budget/SKILL.md"
+    },
+    {
+      "sha256": "604b2dac8712fc88a621185ea3e23bc371ef46239a4f361b09e0b3079faf2759",
+      "size": 1694,
+      "source": "skills/qwen-scoped-mechanical/SKILL.md",
+      "target": "qwen-scoped-mechanical/SKILL.md"
+    },
+    {
+      "sha256": "b5777e9dea2e0976e0c104d44592a4c715350006a7ca5640e2e60c299a02f11a",
+      "size": 1648,
+      "source": "skills/qwen-worker/SKILL.md",
+      "target": "qwen-worker/SKILL.md"
+    },
+    {
+      "sha256": "7dea1cfaab92f8dc31ba347ac84627fe024d39ba45e23e774e9df52dfc82b03a",
+      "size": 13783,
+      "source": "skills/qwenpool-orchestrator/references/BOUNDED_EFFORT.md",
+      "target": "qwenpool-orchestrator/references/BOUNDED_EFFORT.md"
+    },
+    {
+      "sha256": "17bcadcba4b63aae14068f9155979d735fa44b5d054f8d7fabf127a6820df55f",
+      "size": 6834,
+      "source": "skills/qwenpool-orchestrator/references/DELIVERY_FORMATS.md",
+      "target": "qwenpool-orchestrator/references/DELIVERY_FORMATS.md"
+    },
+    {
+      "sha256": "060f9b3ffb64c6e26c40602196d3de9ee7562e9f48863eb8c0db49e6885cef8d",
+      "size": 2401,
+      "source": "skills/qwenpool-orchestrator/references/GATE_ORDER.md",
+      "target": "qwenpool-orchestrator/references/GATE_ORDER.md"
+    },
+    {
+      "sha256": "7340fc2bacf6579c1edd6ba59b37e98112af22c2926c50b648b5c175853da747",
+      "size": 3346,
+      "source": "skills/qwenpool-orchestrator/references/KICAD_WORKER.md",
+      "target": "qwenpool-orchestrator/references/KICAD_WORKER.md"
+    },
+    {
+      "sha256": "fea3ea8893918cd6a7fa1e422b99ec00426fef4610b6349102d588b07d00e678",
+      "size": 2929,
+      "source": "skills/qwenpool-orchestrator/references/LOCAL_TEXT_CALLER.md",
+      "target": "qwenpool-orchestrator/references/LOCAL_TEXT_CALLER.md"
+    },
+    {
+      "sha256": "2b11ff23229acd3aef367ea2ce778f75007bc6ec73981c9f62d51263694ece02",
+      "size": 5256,
+      "source": "skills/qwenpool-orchestrator/references/STREAM_GUARD.md",
+      "target": "qwenpool-orchestrator/references/STREAM_GUARD.md"
+    },
+    {
+      "sha256": "5a3c8bb0b7516ce9d440038ade7b5bdaabdfa46e1f4f1da34653e888cfe0fe5e",
+      "size": 6217,
+      "source": "skills/qwenpool-orchestrator/references/STRUCTURED_OUTPUT.md",
+      "target": "qwenpool-orchestrator/references/STRUCTURED_OUTPUT.md"
+    },
+    {
+      "sha256": "72c83da50d8c626b4adab51db4d25b410177c9ff232a9951370811be7ef2a57d",
+      "size": 2792,
+      "source": "skills/qwenpool-orchestrator/references/TASK_ROUTING.md",
+      "target": "qwenpool-orchestrator/references/TASK_ROUTING.md"
+    },
+    {
+      "sha256": "36f7713ca7a8cae7d4e7afa0b2f8196125a568a1fc8cbdeb1d38120e30ab3fa5",
+      "size": 4939,
+      "source": "skills/qwenpool-orchestrator/references/WORKER_AUTONOMY.md",
+      "target": "qwenpool-orchestrator/references/WORKER_AUTONOMY.md"
+    },
+    {
+      "sha256": "f1e3f0b62e13ce89e9da4f6819d9bc721bce5f99f330cb488383a156095e81f1",
+      "size": 15203,
+      "source": "skills/qwenpool-orchestrator/SKILL.md",
+      "target": "qwenpool-orchestrator/SKILL.md"
+    },
+    {
+      "sha256": "814770c13f403b1ade741c3899d107fa14520159526b964bce9fc497b5bfe828",
+      "size": 13984,
+      "source": "scripts/qwenpool-daily/qwenpool-leaf.cjs",
+      "target": "qwenpool-leaf.cjs"
+    }
+  ],
+  "schema": 1
+}
