@@ -1,0 +1,5 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {isNativeLocalCallerOptedIn,NATIVE_MOCK_QUALIFICATION_SHA} from '../../apps/desktop/src/window/QwenPoolLocalCallerGate.ts';
+const fixture={portable:true,packaged:true,platform:'win32',qualificationSha:NATIVE_MOCK_QUALIFICATION_SHA,optIn:undefined};
+test('default off even when mock qualification exists',()=>assert.equal(isNativeLocalCallerOptedIn(fixture),false));
+test('explicit literal opt-in and exact record only',()=>assert.equal(isNativeLocalCallerOptedIn({...fixture,optIn:'1'}),true));
+for(const [name,override] of [['wrong flag',{optIn:'true'}],['nonportable',{portable:false}],['unpackaged',{packaged:false}],['wrong platform',{platform:'linux'}],['wrong qualification',{qualificationSha:'bad'}]])test(name,()=>assert.equal(isNativeLocalCallerOptedIn({...fixture,optIn:'1',...override}),false));

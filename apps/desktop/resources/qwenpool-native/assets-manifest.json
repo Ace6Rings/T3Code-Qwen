@@ -1,0 +1,42 @@
+[
+  {
+    "path": "bridge.cjs",
+    "sha256": "bf8efa950dcae3686a37b9992a9518e989383b7ed9b4802a5f3c8414671dbecd"
+  },
+  {
+    "path": "caller-preload.cjs",
+    "sha256": "7fafec706a0dd62e8787bb0999eefaf50771453c2565a758dddc9b7c5329a9a3"
+  },
+  {
+    "path": "caller.html",
+    "sha256": "0d3a7a9c4e7723748ac1597ef49d342efe3f9d9bdbd0fe2a4ce2224c4616b009"
+  },
+  {
+    "path": "local-caller-contract.ts",
+    "sha256": "15c01916dca39f33a65dfa62fb20aab961d1ff793774d223aeeef8c05f82faef"
+  },
+  {
+    "path": "native-wiring.cjs",
+    "sha256": "f015ba13ceecba9e1c827fd2fa7477c9697a56c55107662ecd3c250b0d81c46d"
+  },
+  {
+    "path": "qwenpool-leaf.cjs",
+    "sha256": "814770c13f403b1ade741c3899d107fa14520159526b964bce9fc497b5bfe828"
+  },
+  {
+    "path": "review/exact-review.cjs",
+    "sha256": "aab3e44d04ffaead733808145f35f4b7b7c9678647dd3aa1acd9e45caed2d133"
+  },
+  {
+    "path": "review/review-contract.cjs",
+    "sha256": "9ef1904860bf8d6e5b5bbce6a14f29b0d9131898acf9bbfc54767b9fc1b20965"
+  },
+  {
+    "path": "review/review-preload.cjs",
+    "sha256": "246ed27d81ec6ec5facd024a65869dc02b4807a84c403ed2bc2bf2917fbefe84"
+  },
+  {
+    "path": "review/review.html",
+    "sha256": "aea178bc79ae66fce04a66ade211e3a013c51eed741110a82f7913a6f9db8c9e"
+  }
+]

@@ -23,6 +23,7 @@ import * as DesktopClientSettings from "../settings/DesktopClientSettings.ts";
 import * as DesktopUpdates from "../updates/DesktopUpdates.ts";
 import { pickCustomFrontend } from "./DesktopFrontendPicker.ts";
 import * as DesktopWindow from "./DesktopWindow.ts";
+import { localCallerAvailable, openQwenPoolLocalCallerFromNativeMenu } from "./QwenPoolLocalCaller.ts";
 
 export class DesktopApplicationMenuActionError extends Schema.TaggedError<DesktopApplicationMenuActionError>()(
   "DesktopApplicationMenuActionError",
@@ -483,6 +484,16 @@ export const make = Effect.gen(function* () {
       },
     );
 
+    if (environment.portableProfile !== undefined) {
+      template.push({
+        label: "QwenPool",
+        submenu: [{
+          label: localCallerAvailable(true) ? "Enable experimental local caller" : "Local caller (explicit launch opt-in required)",
+          enabled: localCallerAvailable(true) && frontend.current() === undefined && !environment.isDevelopment,
+          click: () => { if (frontend.current() === undefined && !environment.isDevelopment) void openQwenPoolLocalCallerFromNativeMenu(true, true, () => frontend.current() === undefined && !environment.isDevelopment); },
+        }],
+      });
+    }
     yield* electronMenu.setApplicationMenu(template);
   }).pipe(Effect.withSpan("desktop.menu.configure"));
 

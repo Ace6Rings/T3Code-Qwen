@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "status": "native Electron event and modal qualified using mock transport only",
+  "fixtureSha256": "7a40f89fcbbd8ef06a098f26e713aa90a7da7401f52daee7794346d9c62cf8ac",
+  "fixturePackageSha256": "4a9fd5362d69a05702b3db12b47738da1c3c79ca09213eab28e434c912aa3e3a",
+  "electronSha256": "b0e3f0fb05b7164eb51a7aa883d37b378951b454bda38d469f7cfe0712dff24f",
+  "disabledCandidateZipSha256": "39449ab4e1da89b36bd611ed642d3da1918d4eb89470098e611279955b489255",
+  "controllerSha256": "da9ebd89a8313b87cd686225003797c04444573240bf1c51e8ba645a85240887",
+  "exitCode": 0,
+  "elapsedMs": 1371,
+  "actualNativeChecks": [
+    "hidden controller registration and disposal without key",
+    "exact scroll and native approval digest",
+    "native Escape cancellation",
+    "real narrow IPC one synthetic mock dispatch and second refused pending ledger"
+  ],
+  "visibleWindows": 0,
+  "actualClipboardReads": 0,
+  "actualLocalModelCalls": 0,
+  "actualTransportCalls": 0,
+  "fullDesktopProviderIsolation": "not qualified",
+  "actualOwnerCoordinatorInteraction": "not qualified",
+  "defaultFeature": "disabled",
+  "activation": "explicit owner opt-in + native warning + scoped key + exact task review + separate host approval"
+}

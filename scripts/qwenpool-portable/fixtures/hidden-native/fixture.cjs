@@ -1,0 +1,45 @@
+// SPDX-License-Identifier: MIT; Ace6Rings, AI-assisted qualification fixture.
+// Synthetic native event/DOM checks only. No GUI shown, clipboard, credentials, transport, model, or installed app.
+'use strict';
+const assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs'),{createHash}=require('node:crypto'),{pathToFileURL}=require('node:url');
+const electron=require('electron'),{app,BrowserWindow,ipcMain,session,Menu}=electron;
+const root=__dirname,assets=path.join(root,'assets'),owned=[];const sha=b=>createHash('sha256').update(b).digest('hex');
+assert.equal(fs.realpathSync(root),root);assert.equal(sha(fs.readFileSync(path.join(assets,'controller.cjs'))),'da9ebd89a8313b87cd686225003797c04444573240bf1c51e8ba645a85240887');
+assert.equal(sha(fs.readFileSync(path.join(assets,'assets-manifest.json'))),'7b94ccd71ddb79a151f648c27731b78a5667792eab1611600146c365154f291c');
+for(const x of JSON.parse(fs.readFileSync(path.join(assets,'assets-manifest.json'),'utf8')))assert.equal(sha(fs.readFileSync(path.join(assets,...x.path.split('/')))),x.sha256);
+// All Electron data paths are fresh fixture directories before readiness. No ordinary T3 boot entry is loaded.
+for(const n of ['userData','sessionData','temp','logs']){const dest=path.join(root,n==='temp'?'tmp':n);assert(fs.statSync(dest).isDirectory());app.setPath(n,dest);}
+app.disableHardwareAcceleration();app.commandLine.appendSwitch('disable-background-networking');app.commandLine.appendSwitch('disable-component-update');app.commandLine.appendSwitch('host-resolver-rules','MAP * ~NOTFOUND');
+app.on('window-all-closed',()=>{});
+function Hidden(options={}){
+ const w=new BrowserWindow({...options,show:false,skipTaskbar:true,webPreferences:{...options.webPreferences,nodeIntegration:false,contextIsolation:true,sandbox:true,devTools:false,backgroundThrottling:false}});owned.push(w);assert.equal(w.isVisible(),false);
+ // Reviewed modal/controller calls show(); for fixture only, intercept it and keep the actual native BrowserWindow hidden.
+ Object.defineProperty(w,'show',{value:()=>assert.equal(w.isVisible(),false),configurable:false});Object.defineProperty(w,'showInactive',{value:()=>assert.equal(w.isVisible(),false),configurable:false});
+ return w;
+}
+function hidden(){for(const w of owned)if(!w.isDestroyed())assert.equal(w.isVisible(),false);}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function until(fn,ms=5000){const deadline=Date.now()+ms;while(Date.now()<deadline){hidden();try{const v=await fn();if(v)return v;}catch{}await sleep(50);}throw Error('FIXTURE_DEADLINE');}
+const latest=()=>owned.at(-1);
+function strictFile(w,url){const c=w.webContents;c.setWindowOpenHandler(()=>({action:'deny'}));c.session.setPermissionRequestHandler((_wc,_p,cb)=>cb(false));c.session.setPermissionCheckHandler(()=>false);c.session.webRequest.onBeforeRequest((r,cb)=>cb({cancel:r.url!==url}));}
+async function inspectApprove(w,expected){const c=w.webContents;await until(async()=>await c.executeJavaScript('document.getElementById("task-text")?.textContent?.length>0'));
+ const before=await c.executeJavaScript('({text:document.getElementById("task-text").textContent,digest:document.getElementById("digest").textContent,disabled:document.getElementById("approve").disabled,scroll:document.getElementById("text-scroll").scrollHeight,client:document.getElementById("text-scroll").clientHeight})');assert.equal(before.text,expected);assert.equal(before.digest,sha(Buffer.from(expected)));assert(before.scroll>before.client);assert(before.disabled);
+ await c.executeJavaScript('const x=document.getElementById("text-scroll");x.scrollTop=x.scrollHeight;x.dispatchEvent(new Event("scroll"));');await until(async()=>await c.executeJavaScript('!document.getElementById("approve").disabled'));await c.executeJavaScript('document.getElementById("approve").click()');}
+async function main(){await app.whenReady();session.defaultSession.webRequest.onBeforeRequest((_r,cb)=>cb({cancel:true}));session.defaultSession.setPermissionRequestHandler((_w,_p,cb)=>cb(false));session.defaultSession.setPermissionCheckHandler(()=>false);
+ const {openLocalCaller}=require(path.join(assets,'controller.cjs')),{createExactReviewer}=require(path.join(assets,'review/exact-review.cjs')),{makeLocalCaller,registerLocalCaller}=require(path.join(assets,'bridge.cjs'));
+ const parent=new Hidden({webPreferences:{partition:'fixture-parent'}});strictFile(parent,'about:blank');
+ // Actual controller's initial navigation ordering and real registration, without ever importing a key or submitting.
+ let handles=0;const ipcProxy={handle:(c,fn)=>{handles++;ipcMain.handle(c,fn);},removeHandler:c=>{handles--;ipcMain.removeHandler(c);},on:(...a)=>ipcMain.on(...a),removeListener:(...a)=>ipcMain.removeListener(...a)};
+ const mockElectron={BrowserWindow:Hidden,Menu,ipcMain:ipcProxy,dialog:{showMessageBox(){throw Error('Unexpected owner action');}},clipboard:{readText(){throw Error('Real clipboard prohibited');}},safeStorage:{isEncryptionAvailable:()=>false}};
+ assert.equal(openLocalCaller({electron:mockElectron,parent,qualified:false,ownerOptIn:true}),false);assert.equal(openLocalCaller({electron:mockElectron,parent,qualified:true,ownerOptIn:true}),true);const caller=latest();await until(()=>handles===1);hidden();caller.destroy();await until(()=>handles===0);console.log('actual hidden controller registration/disposal passed; no key');
+ // Actual modal DOM, exact immutable digest and native decision event, only synthetic text.
+ const reviewer=createExactReviewer({BrowserWindow:Hidden,ipcMain,assetDir:path.join(assets,'review'),timeoutMs:10000});const text=Array.from({length:80},(_,i)=>`Fixture line ${i+1}: synthetic bounded exact-review text only.`).join('\n');const digest=sha(Buffer.from(text));const decision=reviewer({window:parent,text,digest});const modal=latest();await inspectApprove(modal,text);assert.equal(await decision,digest);console.log('exact hidden scroll+native approval passed');
+ const cancel=reviewer({window:parent,text,digest});const cm=latest();await until(async()=>await cm.webContents.executeJavaScript('document.getElementById("task-text")?.textContent?.length>0'));await cm.webContents.executeJavaScript('document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}));');assert.equal(await cancel,null);console.log('native escape cancellation passed');
+ // Exact original R2 bridge with actual Electron IPC and exclusively mock transport+secret; never helper.run.
+ const callerFile=path.join(assets,'caller.html'),callerUrl=pathToFileURL(callerFile).href;const leaf=new Hidden({webPreferences:{partition:'fixture-leaf',preload:path.join(assets,'caller-preload.cjs')}});strictFile(leaf,callerUrl);await leaf.loadFile(callerFile);
+ let calls=0,reviewText='';const fake='fixture-only-mock-key-123456';const bridge=makeLocalCaller({safeStorage:{isEncryptionAvailable:()=>true,encryptString:s=>Buffer.from(s),decryptString:b=>b.toString()},platform:'win32',clipboard:{readText:()=>fake},confirm:async(kind,detail)=>{if(kind!=='submit')return true;reviewText=detail;return await reviewer({window:leaf,text:detail,digest:sha(Buffer.from(detail))})===sha(Buffer.from(detail));},runner:async()=>{calls++;return {status:'candidate',content:'Fixture candidate only.',usage:{promptTokens:1,completionTokens:1,totalTokens:2}};}});
+ assert.equal((await bridge.configureFromClipboard()).status,'enabled');const unregister=registerLocalCaller({ipcMain,expectedContents:leaf.webContents,expectedUrl:callerUrl,bridge});
+ const packet={taskId:'fixture-1',base:'fixture-revision',scope:'Synthetic task only; no files.',goal:'Return a fixture answer.',contract:Array.from({length:35},(_,i)=>`Synthetic requirement ${i+1}.`).join('\n'),deliver:'Return text only.',acceptance:'Parent checks fixture.',stop:'Stop after one answer.'};
+ await leaf.webContents.executeJavaScript(`for(const [k,v] of Object.entries(${JSON.stringify(packet)}))document.getElementById(k).value=v;document.getElementById('submit').click();`);await until(()=>reviewText.length>0);const review=latest();await inspectApprove(review,reviewText);await until(async()=>await leaf.webContents.executeJavaScript('document.getElementById("result").textContent==="Fixture candidate only."'));assert.equal(calls,1);assert(bridge.status().unresolved);await leaf.webContents.executeJavaScript('document.getElementById("submit").click()');await until(async()=>await leaf.webContents.executeJavaScript('document.getElementById("status").textContent.includes("unavailable")'));assert.equal(calls,1);unregister();bridge.close();leaf.destroy();parent.destroy();hidden();console.log('real narrow IPC with mock transport: one synthetic dispatch, second refused pending ledger');
+}
+main().then(()=>{for(const w of owned)if(!w.isDestroyed())w.destroy();console.log('HIDDEN_NATIVE_FIXTURE_PASS');app.exit(0);}).catch(e=>{for(const w of owned)if(!w.isDestroyed())w.destroy();console.error('HIDDEN_NATIVE_FIXTURE_REFUSED',e?.name||'Error',e?.message?.slice(0,120)||'');app.exit(1);});
