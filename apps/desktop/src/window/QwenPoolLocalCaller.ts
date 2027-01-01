@@ -22,8 +22,6 @@ export async function openQwenPoolLocalCallerFromNativeMenu(portable: boolean, o
   const contents = parent.webContents, frame = contents.mainFrame, actual = contents.getURL();
   let stale = false;
   const invalidate = () => { stale = true; };
-  const events = ["will-navigate", "did-start-navigation", "did-navigate-in-page", "render-process-gone", "destroyed"] as const;
-  for (const event of events) contents.on(event, invalidate);
   const current = () => {
     try {
       const origin = new URL(actual);
@@ -34,6 +32,11 @@ export async function openQwenPoolLocalCallerFromNativeMenu(portable: boolean, o
   };
   ownerOptInPending = true;
   try {
+    contents.on("will-navigate", invalidate);
+    contents.on("did-start-navigation", invalidate);
+    contents.on("did-navigate-in-page", invalidate);
+    contents.on("render-process-gone", invalidate);
+    contents.on("destroyed", invalidate);
     if (!current()) return false;
     const approval = await Electron.dialog.showMessageBox(parent, {
       type: "warning", title: "Enable experimental local QwenPool caller", message: "Local-only scoped caller",
@@ -46,5 +49,12 @@ export async function openQwenPoolLocalCallerFromNativeMenu(portable: boolean, o
     const controller = createRequire(file)(file) as { openLocalCaller: (input: { electron: typeof Electron; parent: Electron.BrowserWindow; qualified: boolean; ownerOptIn: boolean }) => boolean };
     return current() && controller.openLocalCaller({ electron: Electron, parent, qualified: true, ownerOptIn: true });
   } catch { return false; }
-  finally { ownerOptInPending = false; for (const event of events) { try { contents.removeListener(event, invalidate); } catch {} } }
+  finally {
+    ownerOptInPending = false;
+    try { contents.removeListener("will-navigate", invalidate); } catch {}
+    try { contents.removeListener("did-start-navigation", invalidate); } catch {}
+    try { contents.removeListener("did-navigate-in-page", invalidate); } catch {}
+    try { contents.removeListener("render-process-gone", invalidate); } catch {}
+    try { contents.removeListener("destroyed", invalidate); } catch {}
+  }
 }
