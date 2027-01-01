@@ -1,0 +1,36 @@
+// SPDX-License-Identifier: MIT; Ace6Rings, AI-assisted static package candidate.
+// Repack only rebuilt desktop/server bundles into a byte-verified portable baseline.
+import * as fs from 'node:fs/promises';import * as path from 'node:path';import {createHash} from 'node:crypto';
+import {createPackageWithOptions,getRawHeader,extractFile,extractAll} from '@electron/asar';
+import * as Effect from 'effect/Effect';import * as NodeServices from '@effect/platform-node/NodeServices';
+import {packWindowsServerAsar,WINDOWS_NATIVE_ASAR_UNPACK_GLOB} from './build-desktop-artifact.ts';
+const [repoArg,toolsArg]=process.argv.slice(2);if(!repoArg||!toolsArg)throw Error('explicit fixed stage arguments required');
+const repo=await fs.realpath(repoArg),tools=await fs.realpath(toolsArg),base=path.join(tools,'portable-package-native-optin-v4'),out=path.join(tools,'portable-package-privacy-v5');
+const oldPacked=path.join(base,'win-unpacked'),packed=path.join(out,'win-unpacked'),res=path.join(packed,'resources'),app=path.join(out,'app-input'),server=path.join(out,'server-input');
+const hash=(b:Buffer)=>createHash('sha256').update(b).digest('hex');const digest=async(p:string)=>hash(await fs.readFile(p));const check=async(p:string,h:string)=>{if(await digest(p)!==h)throw Error('pin mismatch: '+path.basename(p));};
+const rel=(r:string,p:string)=>path.relative(r,p).replaceAll('\\','/');const noMaps=(p:string)=>!p.endsWith('.map')&&!p.endsWith('.d.cts');
+const manifest=path.join(base,'PACKAGE-FILES.json');await check(manifest,'3086ce72687711dd4be2cc94257f10dcdadc8a53797ec7ed2a3d78d8c451d81d');
+const expected=new Map<string,{bytes:number;sha256:string}>();for(const f of JSON.parse(await fs.readFile(manifest,'utf8')).files){if(!f.path.split('/').every((p:string)=>p&&p!=='.'&&p!=='..'&&!/[\\:]/.test(p))||expected.has(f.path))throw Error('bad runtime manifest');expected.set(f.path,f);}
+async function walkFiles(root:string,dir=root):Promise<string[]>{const result:string[]=[];for(const d of await fs.readdir(dir,{withFileTypes:true})){const p=path.join(dir,d.name);if(d.isSymbolicLink())throw Error('redirected package member');if(d.isDirectory())result.push(...await walkFiles(root,p));else if(d.isFile())result.push(rel(root,p));else throw Error('nonordinary member');}return result.sort();}
+for(const p of await walkFiles(oldPacked)){const e=expected.get(p);if(!e)throw Error('unexpected old file');const full=path.join(oldPacked,...p.split('/'));if((await fs.stat(full)).size!==e.bytes)throw Error('old size mismatch');await check(full,e.sha256);expected.delete(p);}if(expected.size)throw Error('missing old file');
+const appOld=path.join(oldPacked,'resources/app.asar'),serverOld=path.join(oldPacked,'resources/server.asar');
+await check(appOld,'1cb0ad957304f5a8446e8d6e5244feb8e82064032a573c8091bf59a2c64018da');await check(serverOld,'5b7eba26a302d2d7d2e7a2d98735e5b984bc48f2bb8e07a3a6923eada7fad5f7');
+await check(path.join(repo,'pnpm-lock.yaml'),'5fde457ebf1aec0a8ffcf6c55d2acedd7e3020fafd1f4b0938a27c5eccfa59ee');
+async function validateArchive(file:string){const members=new Set<string>();let unpacked=0;async function walk(d:any,p=''){for(const [n,e] of Object.entries(d.files)as[string,any][]){if(!n||n==='.'||n==='..'||/[\\/:]/.test(n))throw Error('unsafe archive member');const k=p+n;if(e.files){await walk(e,k+'/');continue;}if(e.link||members.has(k))throw Error('link or duplicate member');members.add(k);if(e.unpacked){unpacked++;const st=await fs.stat(path.join(file+'.unpacked',...k.split('/')));if(!st.isFile()||st.size!==e.size)throw Error('unpacked mismatch');}}}await walk(getRawHeader(file).header);return {members,unpacked};}
+await validateArchive(appOld);await validateArchive(serverOld);await fs.mkdir(out);
+// Extract only structurally validated checksum-pinned ASAR files. Old unpacked bytes were also verified.
+const appExtract=path.join(out,'old-app-extract'),serverExtract=path.join(out,'old-server-extract');extractAll(appOld,appExtract);extractAll(serverOld,serverExtract);
+const distinct=(root:string,drop:string)=>(p:string)=>{const r=rel(root,p);return r!==drop&&!r.startsWith(drop+'/');};
+await fs.cp(appExtract,app,{recursive:true,filter:distinct(appExtract,'apps/desktop/dist-electron')});await fs.cp(serverExtract,server,{recursive:true,filter:distinct(serverExtract,'apps/server/dist')});
+await fs.cp(path.join(repo,'apps/desktop/dist-electron'),path.join(app,'apps/desktop/dist-electron'),{recursive:true,filter:noMaps});await fs.cp(path.join(repo,'apps/server/dist'),path.join(server,'apps/server/dist'),{recursive:true,filter:noMaps});
+await fs.cp(oldPacked,packed,{recursive:true,filter:p=>{const r=rel(oldPacked,p);return !['resources/app.asar','resources/server.asar','resources/app.asar.unpacked','resources/server.asar.unpacked'].some(x=>r===x||r.startsWith(x+'/'));}});
+const af=path.join(res,'app.asar'),sf=path.join(res,'server.asar');await createPackageWithOptions(app,af,{dot:true,unpack:WINDOWS_NATIVE_ASAR_UNPACK_GLOB,globOptions:{cwd:app}});
+const run=<A,E>(e:Effect.Effect<A,E,any>)=>Effect.runPromise(Effect.scoped(Effect.provide(e,NodeServices.layer)) as Effect.Effect<A,E>);await run(packWindowsServerAsar({sourceDir:server,asarPath:sf,arch:'x64'}));
+const a=await validateArchive(af),b=await validateArchive(sf),read=(f:string,p:string)=>extractFile(f,p.replaceAll('/','\\'));
+const entry=JSON.parse(read(af,'package.json').toString());if(entry.main!=='portable-gate.cjs'||entry.qwenpoolPortableOnly!==true)throw Error('mandatory gate lost');
+for(const q of ['portable-gate.cjs','portable-gate.logic.cjs','apps/desktop/prod-resources/qwenpool-native-qualification.json','apps/desktop/prod-resources/qwenpool-native/controller.cjs','apps/desktop/prod-resources/qwenpool-native/assets-manifest.json'])if(hash(read(af,q))!==hash(read(appOld,q)))throw Error('old reviewed gate differs');
+const nativeDir='apps/desktop/prod-resources/qwenpool-native/';for(const row of JSON.parse(read(af,nativeDir+'assets-manifest.json').toString()))if(hash(read(af,nativeDir+row.path))!==row.sha256)throw Error('native asset changed');
+for(const q of ['apps/server/dist/bin.mjs','apps/server/dist/client/index.html','node_modules/@ff-labs/fff-node/dist/index.js'])if(!b.members.has(q))throw Error('missing server entry');
+if(!b.unpacked)throw Error('missing native sidecar');await check(path.join(packed,'T3 Code QwenPool.exe'),'91a36c61ebc3a7e1b58d110f27b67f2594b8ed6d31042a5c42efa6cb19601008');
+const main=read(af,'apps/desktop/dist-electron/main.cjs'),bin=read(sf,'apps/server/dist/bin.mjs');const result={status:'UNSIGNED PRIVACY-SOURCE CANDIDATE; LOCAL CALLER DEFAULT OFF; FULL DESKTOP AND REAL IPC TRANSPORT UNQUALIFIED',source:'0.1.17',appAsar:await digest(af),appMembers:a.members.size,appUnpacked:a.unpacked,mainBundleSha256:hash(main),serverAsar:await digest(sf),serverMembers:b.members.size,serverUnpacked:b.unpacked,serverBinSha256:hash(bin),exe:'91a36c61ebc3a7e1b58d110f27b67f2594b8ed6d31042a5c42efa6cb19601008',defaultLocalCaller:false,build:'verified source bundle; no application/model launch',privacy:'first-party automatic analytics removed; provider third-party network/analytics outside qualification'};
+await fs.writeFile(path.join(out,'STATIC-QUALIFICATION.json'),JSON.stringify(result,null,2),{flag:'wx'});console.log(JSON.stringify(result));
