@@ -237,14 +237,14 @@ describe("isRelayTracingEnabled", () => {
         T3CODE_TELEMETRY_ENABLED: "1",
       }),
     );
-    assert.isTrue(OtelEnvironment.isRelayTracingEnabled({ DO_NOT_TRACK: "0" }));
-    assert.isTrue(OtelEnvironment.isRelayTracingEnabled({ DO_NOT_TRACK: "" }));
+    assert.isFalse(OtelEnvironment.isRelayTracingEnabled({ DO_NOT_TRACK: "0" }));
+    assert.isFalse(OtelEnvironment.isRelayTracingEnabled({ DO_NOT_TRACK: "" }));
   });
 
-  it("defaults on and respects the T3CODE SDK override of the standard kill switch", () => {
-    assert.isTrue(OtelEnvironment.isRelayTracingEnabled({}));
+  it("is permanently off regardless of SDK flags", () => {
+    assert.isFalse(OtelEnvironment.isRelayTracingEnabled({}));
     assert.isFalse(OtelEnvironment.isRelayTracingEnabled({ OTEL_SDK_DISABLED: "true" }));
-    assert.isTrue(
+    assert.isFalse(
       OtelEnvironment.isRelayTracingEnabled({
         OTEL_SDK_DISABLED: "true",
         T3CODE_OTEL_SDK_DISABLED: "false",
@@ -289,12 +289,12 @@ describe("resolveTelemetryStatus", () => {
     configuredTier?: "off" | "minimal" | "full",
     deniedByPolicy?: string,
   ) => {
-    const status = OtelEnvironment.resolveTelemetryStatus({ env, configuredTier, deniedByPolicy });
+    const status = OtelEnvironment.resolveReferenceTelemetryStatus({ env, configuredTier, deniedByPolicy });
     return [status.effectiveTier, status.lockDetail ?? null] as const;
   };
 
-  it("uses the saved choice, with Minimal as the default", () => {
-    assert.deepStrictEqual(tierOf({}), ["minimal", null]);
+  it("reference resolver uses saved choice, with Off as the fork default", () => {
+    assert.deepStrictEqual(tierOf({}), ["off", null]);
     assert.deepStrictEqual(tierOf({}, "full"), ["full", null]);
     assert.deepStrictEqual(tierOf({}, "off"), ["off", null]);
   });
@@ -334,4 +334,16 @@ describe("resolveTelemetryStatus", () => {
       "T3CODE_TELEMETRY_ENABLED",
     ]);
   });
+});
+
+it("privacy build does not allow telemetry opt-in", () => {
+  for (const env of [{}, {T3CODE_TELEMETRY_ENABLED:"true"}, {T3CODE_TELEMETRY_TIER:"full"}, {DO_NOT_TRACK:"0"}]) {
+    for (const configuredTier of ["off", "minimal", "full"] as const) {
+      const status = OtelEnvironment.resolveTelemetryStatus({env, configuredTier});
+      assert.equal(status.effectiveTier, "off");
+      assert.equal(status.configuredTier, "off");
+      assert.equal(status.lockedBy, "managed_policy");
+      assert.isFalse(OtelEnvironment.isRelayTracingEnabled(env, {configuredTier}));
+    }
+  }
 });

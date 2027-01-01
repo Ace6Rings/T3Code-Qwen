@@ -353,7 +353,7 @@ const isCiEnvironment = (env: Readonly<Record<string, string | undefined>>) =>
  * `T3CODE_TELEMETRY_ENABLED=false`, `T3CODE_TELEMETRY_TIER`, `T3CODE_TELEMETRY_ENABLED=true`,
  * CI detection, then the saved choice. An opt-out always wins over an opt-in.
  */
-export function resolveTelemetryStatus(input: {
+export function resolveReferenceTelemetryStatus(input: {
   readonly env: Readonly<Record<string, string | undefined>>;
   /** The saved choice. Pass `off` when it exists but cannot be read. */
   readonly configuredTier?: TelemetryTier | undefined;
@@ -391,6 +391,14 @@ export function resolveTelemetryStatus(input: {
   if (isCiEnvironment(input.env)) return locked("off", "CI");
   return { effectiveTier: configuredTier, configuredTier };
 }
+
+/** Privacy-build status always reports the runtime truth; no preference can bypass it. */
+export const resolveTelemetryStatus: typeof resolveReferenceTelemetryStatus = () => ({
+  effectiveTier: "off",
+  configuredTier: "off",
+  lockedBy: "managed_policy",
+  lockDetail: "QwenPool privacy build — outbound analytics disabled",
+});
 
 /** Relay traces follow the telemetry tier, and the OTel SDK kill switches also stop them. */
 export const isRelayTracingEnabled = (
@@ -479,3 +487,7 @@ export const none: OtelEnvironment = {
   metrics: OtelSignal.Unset(),
   logs: OtelSignal.Unset(),
 };
+
+// Privacy-build runtime: no inherited, persisted, or bootstrap OTLP endpoint may start an exporter.
+// Keep the upstream resolver as a reference for existing tests and explicit upstream consumers.
+export const resolvePrivateSignalEndpoint: typeof resolveSignalEndpoint = () => undefined;

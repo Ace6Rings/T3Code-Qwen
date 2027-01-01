@@ -431,7 +431,7 @@ export const resolveServerConfig = Effect.fn("config.resolveServerConfig")(funct
     headers: env.otlpHeaders,
     exportIntervalMs: env.otlpExportIntervalMs,
   };
-  const traces = OtelEnvironment.resolveSignalEndpoint(
+  const traces = OtelEnvironment.resolvePrivateSignalEndpoint(
     otel,
     "traces",
     { url: env.otlpTracesUrl, export: signalExport },
@@ -440,7 +440,7 @@ export const resolveServerConfig = Effect.fn("config.resolveServerConfig")(funct
       settingsUrl: persistedObservabilitySettings.otlpTracesUrl,
     },
   );
-  const metrics = OtelEnvironment.resolveSignalEndpoint(
+  const metrics = OtelEnvironment.resolvePrivateSignalEndpoint(
     otel,
     "metrics",
     { url: env.otlpMetricsUrl, export: signalExport },
@@ -449,7 +449,7 @@ export const resolveServerConfig = Effect.fn("config.resolveServerConfig")(funct
       settingsUrl: persistedObservabilitySettings.otlpMetricsUrl,
     },
   );
-  const logs = OtelEnvironment.resolveSignalEndpoint(
+  const logs = OtelEnvironment.resolvePrivateSignalEndpoint(
     otel,
     "logs",
     { url: env.otlpLogsUrl, export: signalExport },

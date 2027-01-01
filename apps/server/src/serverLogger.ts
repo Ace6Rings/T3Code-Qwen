@@ -49,6 +49,7 @@ function prettyCauseFields(value: unknown): unknown {
   return changed ? Object.create(prototype, descriptors) : value;
 }
 
+const privateBuildNoOtlp = true;
 export const layer = Effect.gen(function* () {
   const config = yield* ServerConfig.ServerConfig;
   const hostName = yield* HostProcess.Hostname;
@@ -56,7 +57,7 @@ export const layer = Effect.gen(function* () {
 
   const logs = config.otlpLogsExport;
   const otlpLogger =
-    config.otlpLogsUrl === undefined
+    privateBuildNoOtlp || config.otlpLogsUrl === undefined
       ? undefined
       : OtlpLogger.make({
           url: config.otlpLogsUrl,

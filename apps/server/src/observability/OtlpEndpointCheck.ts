@@ -112,3 +112,8 @@ const make = Effect.gen(function* () {
 });
 
 export const layer = Layer.effect(OtlpEndpointCheck, make);
+
+// The fork does not export OTLP, so no network probe is performed from diagnostics settings.
+export const privateLayer = Layer.succeed(OtlpEndpointCheck, OtlpEndpointCheck.of({
+  check: () => Effect.succeed({ _tag: "Disabled", reason: "Remote telemetry is not provided in this fork." } as const),
+}));

@@ -289,3 +289,8 @@ const make = Effect.gen(function* () {
 });
 
 export const layer = Layer.effect(HealthTelemetry, make);
+
+// Automatic crash/update report collection is not instantiated in the privacy build.
+export const privateLayer = Layer.succeed(HealthTelemetry, HealthTelemetry.of({
+  updateSettled: () => Effect.void,
+}));

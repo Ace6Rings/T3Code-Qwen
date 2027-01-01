@@ -405,19 +405,19 @@ const resolveOtlpEndpoints = Effect.gen(function* () {
     exportIntervalMs: environment.otlpExportIntervalMs,
   };
   return {
-    traces: OtelEnvironment.resolveSignalEndpoint(
+    traces: OtelEnvironment.resolvePrivateSignalEndpoint(
       otel,
       "traces",
       { url: Option.getOrUndefined(environment.otlpTracesUrl), export: signalExport },
       { bootstrapUrl: undefined, settingsUrl: persisted.otlpTracesUrl },
     ),
-    metrics: OtelEnvironment.resolveSignalEndpoint(
+    metrics: OtelEnvironment.resolvePrivateSignalEndpoint(
       otel,
       "metrics",
       { url: Option.getOrUndefined(environment.otlpMetricsUrl), export: signalExport },
       { bootstrapUrl: undefined, settingsUrl: persisted.otlpMetricsUrl },
     ),
-    logs: OtelEnvironment.resolveSignalEndpoint(
+    logs: OtelEnvironment.resolvePrivateSignalEndpoint(
       otel,
       "logs",
       { url: Option.getOrUndefined(environment.otlpLogsUrl), export: signalExport },

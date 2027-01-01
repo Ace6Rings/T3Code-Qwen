@@ -1,6 +1,6 @@
 // T3 ingest retains events and deduplicates retries by UUID.
 import * as HostProcess from "@t3tools/shared/HostProcess";
-import { resolveTelemetryStatus } from "@t3tools/shared/otelEnvironment";
+import { resolveReferenceTelemetryStatus as resolveTelemetryStatus } from "@t3tools/shared/otelEnvironment";
 import { hashTelemetryId } from "@t3tools/shared/telemetryId";
 import { scrubErrorTag, scrubModelId } from "@t3tools/shared/telemetryScrub";
 import type { ClientOs } from "@t3tools/contracts/baseSchemas";
@@ -659,3 +659,23 @@ export const make = Effect.gen(function* () {
 });
 
 export const layer = Layer.effect(AnalyticsService, make);
+
+// Fork privacy policy: no analytics exporter, queue, account lookup, or timer in production.
+export const privateStatus: ServerTelemetryStatus = {
+  configuredTier: "off",
+  effectiveTier: "off",
+  lockedBy: "managed_policy",
+  lockDetail: "QwenPool privacy build — outbound analytics disabled",
+};
+export const privateLayer = Layer.succeed(AnalyticsService, AnalyticsService.of({
+  status: Effect.succeed(privateStatus),
+  statusChanges: Stream.make(privateStatus),
+  record: () => Effect.succeed(false),
+  recordError: () => Effect.succeed(false),
+  setTier: () => Effect.fail(new TelemetryLockedError({
+    lockedBy: "managed_policy", lockDetail: "QwenPool privacy build — outbound analytics disabled", effectiveTier: "off",
+  })),
+  flush: Effect.void,
+  recordOwners: () => Effect.void,
+  watchOwners: () => Effect.void,
+}));

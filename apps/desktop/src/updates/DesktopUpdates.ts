@@ -1334,6 +1334,9 @@ export const make = Effect.gen(function* () {
     );
 
   const startUpdatePollers: Effect.Effect<void, never, Scope.Scope> = Effect.gen(function* () {
+    // Privacy build: no startup/resume/periodic update polling. Manual checks remain available.
+    const enableAutomaticPolling = false;
+    if (!enableAutomaticPolling) return;
     yield* forkPoller("startup", (poll) =>
       Effect.sleep(AUTO_UPDATE_STARTUP_DELAY).pipe(Effect.andThen(poll)),
     );
