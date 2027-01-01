@@ -2116,6 +2116,16 @@ function OpenCommandPaletteDialog(props: {
     },
   });
 
+  actionItems.push({
+    kind: "action",
+    value: "action:qwenpool-preview",
+    searchTerms: ["qwenpool", "qwen", "swarm", "fixture", "preview"],
+    title: gt`Open QwenPool offline preview`,
+    icon: <WorkflowIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      await navigate({ to: "/qwenpool-preview" });
+    },
+  });
   if (workflowsReachable) {
     actionItems.push({
       kind: "action",

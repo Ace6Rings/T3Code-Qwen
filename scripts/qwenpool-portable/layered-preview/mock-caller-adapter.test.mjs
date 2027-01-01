@@ -1,0 +1,12 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {validateContract,validateLeafProposal} from './layered-workflow.mjs';
+import {mockCaller,previewApprovedLeaf} from './mock-caller-adapter.mjs';
+const H='a'.repeat(64);
+const c=validateContract({mode:'local-two',features:[{id:'export',input:'request',output:'PNG',acceptance:['check']}],checks:[{id:'check',feature:'export',owner:'parent',fixtureHash:H}]});
+const p=validateLeafProposal(c,[{id:'leaf',feature:'export',owner:'parent',objective:'Summarize the required behavior.',artifact:'candidate',dependsOn:[],inputUnits:1024,outputTokens:192}]);
+const approval={planHash:p.hash,taskId:'leaf',consent:true},fixture={taskId:'leaf',status:'candidate',artifactHash:H};
+test('maps approved leaf to exact reviewed packet shape, simulated receipt',()=>{const r=mockCaller(c,p,approval,65536,fixture);assert(r.simulated);assert.deepEqual(Object.keys(r.packet.leafPacket),['version','taskId','base','scope','goal','contract','deliver','acceptance','stop','contextTokens','maxOutputTokens','inputEstimate']);assert.equal(r.packet.leafPacket.base,p.hash);assert.equal(r.packet.leafPacket.inputEstimate,1024);assert.equal(r.packet.body.model,'qwenpool/swift-iq3');assert.equal(r.packet.body.max_tokens,192);assert.equal(r.packet.body.stream,false);assert.equal(r.packet.body.messages.length,1);assert(r.packet.body.messages[0].content.includes('Scope: Logical artifact: candidate'));assert.equal(r.packet.measuredInputUnits,48+Buffer.byteLength(r.packet.body.messages[0].content,'utf8'));assert.deepEqual(r.receipt,{id:'leaf',status:'candidate',artifactHash:H,planHash:p.hash})});
+test('rejects missing consent, mismatched plan and unexpected auth/header fields',()=>{for(const a of [{...approval,consent:false},{...approval,planHash:H},{...approval,authorization:'placeholder'},{...approval,taskId:'missing'}])assert.throws(()=>previewApprovedLeaf(c,p,a,65536))});
+test('mock injection is data only and preserves uncertainty',()=>{assert.throws(()=>mockCaller(c,p,approval,65536,()=>fixture));assert.throws(()=>mockCaller(c,p,approval,65536,{...fixture,taskId:'other'}));assert.equal(mockCaller(c,p,approval,65536,{taskId:'leaf',status:'uncertain',artifactHash:null}).receipt.status,'uncertain')});
+
+test('whole framed message must fit approved and context budgets',()=>{const tiny=validateLeafProposal(c,[{...p.tasks[0],inputUnits:100}]);assert.throws(()=>previewApprovedLeaf(c,tiny,{...approval,planHash:tiny.hash},65536));assert.throws(()=>previewApprovedLeaf(c,p,approval,1100));});

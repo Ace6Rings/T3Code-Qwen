@@ -1,0 +1,14 @@
+{
+  "name": "t3-layered-contract-preview",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Offline feature contract and mock caller packet preview",
+  "type": "module",
+  "exports": {
+    ".": "./layered-workflow.mjs",
+    "./mock-caller": "./mock-caller-adapter.mjs"
+  },
+  "scripts": { "test": "node --test layered-workflow.test.mjs mock-caller-adapter.test.mjs" },
+  "engines": { "node": ">=20" },
+  "license": "MIT"
+}
