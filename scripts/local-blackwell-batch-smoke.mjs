@@ -80,9 +80,12 @@ function response(text, chunkSize = 7) {
 function harness({ tokens = [90, 123, 456], busy = false, onStream, propsOverride = {} } = {}) {
   let generationCount = 0;
   let snapshotCount = 0;
+  let templateCount = 0;
+  let tokenizeCount = 0;
   const requestBodies = [];
   return {
     counts: () => ({ generationCount, snapshotCount }),
+    preflightCounts: () => ({ templateCount, tokenizeCount }),
     requestBodies,
     json: async (route, payload) => {
       switch (route) {
@@ -101,12 +104,14 @@ function harness({ tokens = [90, 123, 456], busy = false, onStream, propsOverrid
           snapshotCount++;
           return [0, 1].map((id) => ({ id, n_ctx: 4096, is_processing: busy && id === 0 }));
         case "/apply-template":
+          templateCount++;
           NodeAssert.equal(payload.chat_template_kwargs.enable_thinking, false);
           NodeAssert.equal(payload.prompt_hints, false);
           NodeAssert.ok(payload.messages.every((m) => typeof m.content === "string"));
           NodeAssert.ok(!JSON.stringify(payload).includes('"expected"'));
           return { prompt: "rendered synthetic prompt" };
         case "/tokenize":
+          tokenizeCount++;
           NodeAssert.equal(payload.content, "rendered synthetic prompt");
           NodeAssert.equal(payload.add_special, true);
           NodeAssert.equal(payload.parse_special, true);
@@ -175,6 +180,293 @@ NodeTest.test(
       runWave({ batch: tasks(2), profile, run: true, ...wrong }),
       /Wrong or unready/,
     );
+  },
+);
+
+NodeTest.test(
+  "exact prompt preparation shared only within the wave; each cap and generation stays independent",
+  async () => {
+    const transport = harness();
+    const batch = tasks(2);
+    batch.tasks[0].maxInputTokens = 3;
+    batch.tasks[0].maxOutputTokens = 32;
+    batch.tasks[1].maxInputTokens = 4;
+    batch.tasks[1].maxOutputTokens = 128;
+    const reply = await runWave({ batch, profile, run: true, ...transport });
+    NodeAssert.deepEqual(reply.summary.preflight, { uniquePrompts: 1, reusedPreparations: 1 });
+    NodeAssert.deepEqual(transport.preflightCounts(), { templateCount: 1, tokenizeCount: 1 });
+    NodeAssert.deepEqual(
+      transport.requestBodies.map((b) => b.n_predict),
+      [32, 128],
+    );
+    NodeAssert.notEqual(transport.requestBodies[0].prompt, transport.requestBodies[1].prompt);
+    NodeAssert.deepEqual(
+      reply.plan.map((p) => [p.id, p.inputCap, p.outputCap]),
+      [
+        ["case_0", 3, 32],
+        ["case_1", 4, 128],
+      ],
+    );
+    NodeAssert.deepEqual(
+      reply.results.map((r) => r.status),
+      ["expected_exact", "expected_exact"],
+    );
+    // Another independent wave must render/tokenize again, even with identical bytes.
+    await runWave({ batch, profile, ...transport });
+    NodeAssert.deepEqual(transport.preflightCounts(), { templateCount: 2, tokenizeCount: 2 });
+    // Unicode visually equivalent strings are not byte-identical and aren't coalesced.
+    batch.tasks[0].prompt = "café";
+    batch.tasks[1].prompt = "cafe\u0301";
+    const different = await runWave({ batch, profile, ...transport });
+    NodeAssert.deepEqual(different.preflight, { uniquePrompts: 2, reusedPreparations: 0 });
+    NodeAssert.deepEqual(transport.preflightCounts(), { templateCount: 4, tokenizeCount: 4 });
+  },
+);
+
+NodeTest.test(
+  "per-task explicit input budget preserves default and exact context/output reserve",
+  async () => {
+    const smallOutput = tasks(2);
+    smallOutput.tasks[0].maxInputTokens = 3904; // 4096 - 64 - 128
+    smallOutput.tasks[1].maxInputTokens = 3904;
+    const exact = harness({ tokens: Array(3904).fill(7) });
+    const result = await runWave({ batch: smallOutput, profile, ...exact });
+    NodeAssert.deepEqual(
+      result.plan.map((p) => p.inputTokens),
+      [3904, 3904],
+    );
+    NodeAssert.deepEqual(exact.preflightCounts(), { templateCount: 1, tokenizeCount: 1 });
+    const defaultSibling = structuredClone(smallOutput);
+    delete defaultSibling.tasks[1].maxInputTokens;
+    const refused = harness({ tokens: Array(3904).fill(7) });
+    await NodeAssert.rejects(
+      runWave({ batch: defaultSibling, profile, run: true, ...refused }),
+      /Exact rendered input/,
+    );
+    NodeAssert.equal(refused.counts().generationCount, 0);
+    NodeAssert.deepEqual(refused.preflightCounts(), { templateCount: 1, tokenizeCount: 1 });
+    const tooLarge = structuredClone(smallOutput);
+    tooLarge.tasks[1].maxInputTokens = 3905;
+    const preRejected = harness();
+    await NodeAssert.rejects(
+      runWave({ batch: tooLarge, profile, run: true, ...preRejected }),
+      /explicit task input cap/,
+    );
+    NodeAssert.deepEqual(preRejected.counts(), { generationCount: 0, snapshotCount: 0 });
+    const incompatible = structuredClone(smallOutput);
+    incompatible.tasks[1].maxOutputTokens = 768;
+    NodeAssert.throws(() => validateBatch(incompatible, profile), /explicit task input cap/);
+    const tighter = tasks(2);
+    tighter.tasks[1].maxInputTokens = 2;
+    const sibling = harness();
+    await NodeAssert.rejects(
+      runWave({ batch: tighter, profile, run: true, ...sibling }),
+      /Exact rendered input/,
+    );
+    NodeAssert.equal(sibling.counts().generationCount, 0);
+    NodeAssert.deepEqual(sibling.preflightCounts(), { templateCount: 1, tokenizeCount: 1 });
+  },
+);
+
+function deferred() {
+  let resolve;
+  let reject;
+  const promise = new Promise((a, b) => {
+    resolve = a;
+    reject = b;
+  });
+  return { promise, resolve, reject };
+}
+const profile8 = buildProfile({ engine: "llama", model: "qwen-fixture", slots: 8 });
+const uniqueTasks = () => ({
+  ...tasks(8),
+  tasks: tasks(8).tasks.map((task, i) => ({ ...task, prompt: `unique-${i}` })),
+});
+function metadata8(route) {
+  if (route === "/health") return { status: "ok" };
+  if (route === "/props")
+    return {
+      model_alias: profile8.model,
+      total_slots: 8,
+      default_generation_settings: { n_ctx: 4096 },
+    };
+  if (route === "/v1/models") return { data: [{ id: profile8.model }] };
+  if (route === "/slots")
+    return Array.from({ length: 8 }, (_, id) => ({ id, n_ctx: 4096, is_processing: false }));
+  throw new Error("unexpected metadata route");
+}
+
+NodeTest.test(
+  "work-conserving preflight starts next unique task while slow earlier task is pending, keeps four HTTP chains and stable plan order",
+  { timeout: 3000 },
+  async (t) => {
+    const slow = deferred();
+    const fifth = deferred();
+    let active = 0;
+    let peak = 0;
+    let calls = 0;
+    let generation = 0;
+    const started = [];
+    const finished = [];
+    const begin = performance.now();
+    const json = async (route, body) => {
+      if (route === "/apply-template") {
+        const prompt = body.messages[1].content;
+        ++calls;
+        active++;
+        peak = Math.max(peak, active);
+        started.push(prompt);
+        if (prompt === "unique-4") fifth.resolve();
+        if (prompt === "unique-0") await slow.promise;
+        return { prompt };
+      }
+      if (route === "/tokenize") {
+        ++calls;
+        active--;
+        finished.push(body.content);
+        return { tokens: [90, 123, 456] };
+      }
+      return metadata8(route);
+    };
+    const operation = runWave({
+      batch: uniqueTasks(),
+      profile: profile8,
+      json,
+      stream: () => {
+        generation++;
+        throw new Error("unexpected generation");
+      },
+    });
+    await fifth.promise; // deterministic frontier: task 4 started before slow task 0 resolves
+    NodeAssert.equal(finished.includes("unique-0"), false);
+    const fifthMs = performance.now() - begin;
+    slow.resolve();
+    const result = await operation;
+    NodeAssert.deepEqual(
+      result.plan.map((p) => p.id),
+      uniqueTasks().tasks.map((p) => p.id),
+    );
+    NodeAssert.equal(peak, 4);
+    NodeAssert.equal(active, 0);
+    NodeAssert.equal(calls, 16);
+    NodeAssert.equal(generation, 0);
+    NodeAssert.deepEqual(result.preflight, { uniquePrompts: 8, reusedPreparations: 0 });
+    t.diagnostic(
+      `synthetic controlled mock: task5 admitted before blocked task1; peak=${peak}, preflight calls=${calls}, task5 frontier=${fifthMs.toFixed(3)}ms, wall=${result.prepareWallMs}ms`,
+    );
+  },
+);
+
+NodeTest.test(
+  "synthetic staggered metadata latency comparison, exact call counts",
+  { timeout: 3000 },
+  async (t) => {
+    const batch = uniqueTasks();
+    const delay = async (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    function timedMock() {
+      let calls = 0;
+      const json = async (route, body) => {
+        if (route === "/apply-template") {
+          calls++;
+          const prompt = body.messages[1].content;
+          await delay(["unique-0", "unique-4"].includes(prompt) ? 80 : 5);
+          return { prompt };
+        }
+        if (route === "/tokenize") {
+          calls++;
+          await delay(5);
+          return { tokens: [90, 123, 456] };
+        }
+        return metadata8(route);
+      };
+      return { json, calls: () => calls };
+    }
+    const old = timedMock();
+    const begin = performance.now();
+    // Reference previous group-of-four barrier, same exact eight two-call fixtures.
+    for (let offset = 0; offset < batch.tasks.length; offset += 4) {
+      await Promise.all(
+        batch.tasks.slice(offset, offset + 4).map(async (task) => {
+          const rendered = await old.json("/apply-template", {
+            messages: [
+              { role: "system", content: "test" },
+              { role: "user", content: task.prompt },
+            ],
+          });
+          await old.json("/tokenize", { content: rendered.prompt });
+        }),
+      );
+    }
+    const oldMs = performance.now() - begin;
+    const work = timedMock();
+    const result = await runWave({ batch, profile: profile8, json: work.json });
+    NodeAssert.equal(old.calls(), 16);
+    NodeAssert.equal(work.calls(), 16);
+    NodeAssert.equal(result.plan.length, 8);
+    t.diagnostic(
+      `synthetic stagger only: prior barrier ${oldMs.toFixed(1)}ms / ${old.calls()} calls; work-conserving ${result.prepareWallMs}ms / ${work.calls()} calls. No live model benchmark.`,
+    );
+  },
+);
+
+NodeTest.test(
+  "failed preparation stops new admission, waits admitted requests to settle, no inference",
+  { timeout: 3000 },
+  async () => {
+    const failure = deferred();
+    const outstanding = deferred();
+    const four = deferred();
+    let active = 0;
+    let starts = 0;
+    let settled = false;
+    let generation = 0;
+    const json = async (route, body) => {
+      if (route === "/apply-template") {
+        const index = +body.messages[1].content.split("-").at(-1);
+        active++;
+        if (++starts === 4) four.resolve();
+        try {
+          if (index === 0) await failure.promise;
+          else await outstanding.promise;
+          return { prompt: String(index) };
+        } finally {
+          active--;
+        }
+      }
+      if (route === "/tokenize") return { tokens: [90, 123, 456] };
+      return metadata8(route);
+    };
+    const operation = runWave({
+      batch: uniqueTasks(),
+      profile: profile8,
+      json,
+      run: true,
+      stream: () => {
+        generation++;
+        throw new Error("unexpected generation");
+      },
+    });
+    const rejected = operation.then(
+      () => {
+        settled = true;
+        NodeAssert.fail("expected rejection");
+      },
+      (error) => {
+        settled = true;
+        NodeAssert.match(error.message, /fixture metadata error/);
+      },
+    );
+    await four.promise;
+    failure.reject(new Error("fixture metadata error"));
+    await new Promise((resolve) => setImmediate(resolve));
+    NodeAssert.equal(active, 3);
+    NodeAssert.equal(starts, 4);
+    NodeAssert.equal(settled, false);
+    outstanding.resolve();
+    await rejected;
+    NodeAssert.equal(active, 0);
+    NodeAssert.equal(starts, 4);
+    NodeAssert.equal(generation, 0);
   },
 );
 
