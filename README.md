@@ -27,6 +27,12 @@ T3 Code runs the coding agents on your machine and gives them one fast interface
 
 It works with Claude Code, Codex, OpenCode, Grok Build, Antigravity, Kiro, Pi, Muse Code, fx, GitHub Copilot, and any [ACP](./docs/user/providers-acp.md) agent. If an agent is set up on your computer, T3 Code can control it.
 
+## QwenPool derivative build and privacy
+
+This derivative adds opt-in local QwenPool workflows alongside upstream T3 Code. See [Windows PowerShell/CMD and Linux Bash build instructions](./docs/BUILD-QWENPOOL-PORTABLE.md) for pinned tools and offline-by-default source builds. Windows source bundles and both platform prerequisite checks were tested; full Linux builds and packaged runtime qualification remain separate. Existing CI runs on pull requests and main pushes, not arbitrary review branches.
+
+Automatic first-party T3 analytics and telemetry exporters are disabled in this derivative. Local operational diagnostics remain. Third-party coding providers, SDKs and optional user-selected network services are not covered by that privacy change. The local caller is disabled by default, and no model or remote access is enabled by a build.
+
 ## What you get
 
 - **Your subscriptions.** T3 Code does not resell tokens. It drives the agents you are already signed in to.
