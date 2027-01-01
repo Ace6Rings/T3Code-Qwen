@@ -12,6 +12,9 @@ const MAX_OUTPUT_BYTES = 64 * 1024;
 const MAX_STREAM_BYTES = 2 * 1024 * 1024;
 const MAX_FRAME_BYTES = 128 * 1024;
 const MAX_TASKS = 24;
+const MAX_PREFLIGHT_IN_FLIGHT = 4;
+const CONTEXT_RESERVE = 128;
+const MIN_OUTPUT_TOKENS = 16;
 const encoder = new TextEncoder();
 const own = (obj, key) => Object.hasOwn(obj, key);
 const record = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
@@ -157,7 +160,7 @@ export function validateBatch(batch, profile) {
   const ids = new Set();
   for (const task of batch.tasks) {
     requireIt(
-      exactKeys(task, ["id", "prompt"], ["maxOutputTokens", "expected"]) &&
+      exactKeys(task, ["id", "prompt"], ["maxOutputTokens", "maxInputTokens", "expected"]) &&
         typeof task.id === "string" &&
         /^[A-Za-z0-9_-]{1,64}$/.test(task.id) &&
         !ids.has(task.id) &&
@@ -167,8 +170,15 @@ export function validateBatch(batch, profile) {
     );
     ids.add(task.id);
     requireIt(
-      !own(task, "maxOutputTokens") || safeInt(task.maxOutputTokens, 16, profile.outputLimit),
+      !own(task, "maxOutputTokens") ||
+        safeInt(task.maxOutputTokens, MIN_OUTPUT_TOKENS, profile.outputLimit),
       "Invalid task output cap",
+    );
+    const outputCap = task.maxOutputTokens ?? profile.outputLimit;
+    requireIt(
+      !own(task, "maxInputTokens") ||
+        safeInt(task.maxInputTokens, 1, profile.contextPerSlot - outputCap - CONTEXT_RESERVE),
+      "Invalid explicit task input cap for the reserved output/context",
     );
     requireIt(
       !own(task, "expected") || validate(task.expected),
@@ -203,8 +213,8 @@ async function readSnapshot(profile, json) {
   return { live, slotIds: new Set(slots.map((s) => s.id)) };
 }
 
-/** Render, tokenize and send the same token IDs to native completion, not estimated text tokens. */
-async function prepareTask(task, schema, profile, json, now, systemPrompt) {
+/** Render, tokenize and copy one exact prompt. No generation, persisted prompt cache or KV reuse. */
+async function preparePrompt(task, schema, profile, json, now, systemPrompt) {
   const start = now();
   const rendered = await json("/apply-template", {
     messages: messages(task, schema, systemPrompt),
@@ -222,22 +232,81 @@ async function prepareTask(task, schema, profile, json, now, systemPrompt) {
   requireIt(
     Array.isArray(tokens) &&
       tokens.length > 0 &&
-      tokens.length <= profile.inputLimit &&
+      tokens.length <= profile.contextPerSlot - MIN_OUTPUT_TOKENS - CONTEXT_RESERVE &&
       tokens.every((n) => safeInt(n, 0, 0x7fffffff)),
     "Exact rendered input exceeds the compact budget or tokenization failed",
   );
-  const outputCap = task.maxOutputTokens ?? profile.outputLimit;
-  requireIt(
-    tokens.length + outputCap + 128 <= profile.contextPerSlot,
-    "Context/output reserve violation",
+  return { tokens: Object.freeze([...tokens]), prepareMs: ms(elapsed(now, start)) };
+}
+
+/**
+ * Exact prompt bytes are equivalent for preflight only: schema/system/template flags
+ * are fixed by this immutable wave. Never share generation, output or engine KV.
+ * Four independent HTTP chains, no group barrier; on a failure stop assigning new
+ * unique prompts and wait for the in-flight metadata requests to settle.
+ */
+async function prepareWave(batch, profile, json, now) {
+  const prompts = new Map();
+  for (const task of batch.tasks) {
+    // validText already rejected malformed UTF-16. Exact string equality here
+    // therefore implies exact UTF-8 bytes, not normalization or a hash match.
+    if (!prompts.has(task.prompt)) prompts.set(task.prompt, { task, result: null });
+  }
+  const entries = [...prompts.values()];
+  let next = 0;
+  let failed = false;
+  let failure;
+  const worker = async () => {
+    while (!failed && next < entries.length) {
+      const entry = entries[next++];
+      try {
+        entry.result = await preparePrompt(
+          entry.task,
+          batch.schema,
+          profile,
+          json,
+          now,
+          batch.systemPrompt,
+        );
+      } catch (error) {
+        if (!failed) {
+          failed = true;
+          failure = error;
+        }
+      }
+    }
+  };
+  await Promise.all(
+    Array.from({ length: Math.min(MAX_PREFLIGHT_IN_FLIGHT, entries.length) }, worker),
   );
-  return { task, tokens, outputCap, prepareMs: ms(elapsed(now, start)) };
+  if (failed) throw failure;
+  const prepared = batch.tasks.map((task) => {
+    const { tokens, prepareMs } = prompts.get(task.prompt).result;
+    const outputCap = task.maxOutputTokens ?? profile.outputLimit;
+    const inputCap = task.maxInputTokens ?? profile.inputLimit;
+    requireIt(
+      tokens.length <= inputCap,
+      "Exact rendered input exceeds the compact budget or tokenization failed",
+    );
+    requireIt(
+      tokens.length + outputCap + CONTEXT_RESERVE <= profile.contextPerSlot,
+      "Context/output reserve violation",
+    );
+    return { task, tokens, outputCap, inputCap, prepareMs };
+  });
+  return {
+    prepared,
+    preflight: Object.freeze({
+      uniquePrompts: entries.length,
+      reusedPreparations: batch.tasks.length - entries.length,
+    }),
+  };
 }
 
 function nativeBody(prepared, schema, model) {
   return {
     model,
-    prompt: prepared.tokens,
+    prompt: [...prepared.tokens],
     n_predict: prepared.outputCap,
     json_schema: schema,
     stream: true,
@@ -518,28 +587,25 @@ export async function runWave({
   batch = structuredClone(batch);
   const validate = validateBatch(batch, profile);
   await readSnapshot(profile, json);
-  const prepared = [];
-  // Limit CPU-side template/tokenizer HTTP fan-out; all tasks are admitted together or none.
-  for (let offset = 0; offset < batch.tasks.length; offset += 4) {
-    prepared.push(
-      ...(await Promise.all(
-        batch.tasks
-          .slice(offset, offset + 4)
-          .map((task) => prepareTask(task, batch.schema, profile, json, now, batch.systemPrompt)),
-      )),
-    );
-  }
+  // All per-task token limits are checked before any independent generation.
+  const { prepared, preflight } = await prepareWave(batch, profile, json, now);
   const plan = prepared.map((p) => ({
     id: p.task.id,
     inputTokens: p.tokens.length,
+    inputCap: p.inputCap,
     outputCap: p.outputCap,
     prepareMs: p.prepareMs,
   }));
-  if (!run) return { status: "prepared_only", prepareWallMs: ms(elapsed(now, begin)), plan };
+  if (!run)
+    return { status: "prepared_only", prepareWallMs: ms(elapsed(now, begin)), preflight, plan };
   requireIt(typeof stream === "function", "Missing native stream transport");
   const snapshot = await readSnapshot(profile, json);
   const generationStart = now();
-  notify("batch_start", { count: prepared.length, prepareWallMs: ms(elapsed(now, begin)) });
+  notify("batch_start", {
+    count: prepared.length,
+    prepareWallMs: ms(elapsed(now, begin)),
+    preflight,
+  });
   let results = await Promise.all(
     prepared.map((p, index) =>
       generate(p, batch.schema, profile, snapshot.slotIds, validate, stream, now, (type, detail) =>
@@ -599,6 +665,7 @@ export async function runWave({
   );
   const summary = {
     ...summarizeWave(results, elapsed(now, begin), generationMs),
+    preflight,
     postWaveVerified,
     postWaveCheckMs,
     postWaveReason,
