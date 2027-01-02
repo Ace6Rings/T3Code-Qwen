@@ -29,13 +29,21 @@ function Assert-Private([string]$Dir) {
   $sidType=[Security.Principal.SecurityIdentifier]
   $current=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value
   if ($acl.GetOwner($sidType).Value -ne $current) { throw 'Build cache must be owned by the current Windows account. Choose a fresh private work directory.' }
+  $raw=[Security.AccessControl.RawSecurityDescriptor]::new($acl.GetSecurityDescriptorBinaryForm(),0)
+  if (-not ($raw.ControlFlags -band [Security.AccessControl.ControlFlags]::DiscretionaryAclPresent) -or $null -eq $raw.DiscretionaryAcl -or $raw.DiscretionaryAcl.Count -eq 0 -or -not $acl.AreAccessRulesCanonical) { throw 'Build cache must have a non-null canonical DACL; choose a fresh private directory.' }
+  foreach ($ace in $raw.DiscretionaryAcl) {
+    if ($ace -isnot [Security.AccessControl.CommonAce] -or $ace.IsCallback) { throw 'Build cache has an unsupported ACL entry; choose a fresh private directory.' }
+  }
   $allowed=@($current,'S-1-5-18','S-1-5-32-544')
+  $ownerAllow=$false
   foreach ($rule in $acl.GetAccessRules($true,$true,$sidType)) {
     if ($rule.AccessControlType -ne [Security.AccessControl.AccessControlType]::Allow) { continue }
+    if ($rule.IdentityReference.Value -eq $current -and -not ($rule.PropagationFlags -band [Security.AccessControl.PropagationFlags]::InheritOnly) -and ($rule.FileSystemRights -band [Security.AccessControl.FileSystemRights]::WriteData) -and ($rule.FileSystemRights -band [Security.AccessControl.FileSystemRights]::ReadData)) { $ownerAllow=$true }
     if ($rule.IdentityReference.Value -in $allowed) { continue }
     if ($rule.IdentityReference.Value -eq 'S-1-3-0' -and ($rule.PropagationFlags -band [Security.AccessControl.PropagationFlags]::InheritOnly)) { continue }
     throw 'Build cache has access grants to another principal. Choose a fresh private directory; no ACL changes were made.'
   }
+  if (-not $ownerAllow) { throw 'Build cache lacks an ordinary allow for the current account. Choose a fresh private directory.' }
 }
 function Create-Dir([string]$Dir) {
   Assert-DirChain (Split-Path -Parent $Dir)
