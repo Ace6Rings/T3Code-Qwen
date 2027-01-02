@@ -29,9 +29,13 @@ It works with Claude Code, Codex, OpenCode, Grok Build, Antigravity, Kiro, Pi, M
 
 ## QwenPool derivative build and privacy
 
-This derivative adds opt-in local QwenPool workflows alongside upstream T3 Code. See [Windows PowerShell/CMD and Linux Bash build instructions](./docs/BUILD-QWENPOOL-PORTABLE.md) for pinned tools and offline-by-default source builds. Windows source bundles and both platform prerequisite checks were tested; full Linux builds and packaged runtime qualification remain separate. Existing CI runs on pull requests and main pushes, not arbitrary review branches.
+**Build from a fresh clone:** on Windows x64, run `build.cmd -Fetch` in PowerShell/CMD with Microsoft PowerShell 7 installed. On Linux x86-64, run `bash build.sh --fetch`. These one-command entrypoints verify pinned tool archives, run frozen-lock source builds and the emitted preload check; omit fetch on subsequent offline runs. They do not install or start the desktop app; see the build guide for packaging limits.
+
+This derivative adds opt-in local QwenPool workflows alongside upstream T3 Code. See [Windows PowerShell/CMD and Linux Bash build instructions](./docs/BUILD-QWENPOOL-PORTABLE.md) for pinned tools and offline-by-default source builds. Windows source bundles and prerequisite checks were tested; earlier underlying Linux prerequisite checks passed, but new bootstrap and full Linux builds remain unqualified on native Linux. Packaged runtime qualification is separate. Existing CI runs on pull requests and main pushes, not arbitrary review branches.
 
 Automatic first-party T3 analytics and telemetry exporters are disabled in this derivative. Local operational diagnostics remain. Third-party coding providers, SDKs and optional user-selected network services are not covered by that privacy change. The local caller is disabled by default, and no model or remote access is enabled by a build.
+
+For the optional [MIT-licensed VS Code bridge](./integrations/vscode/README.md), see local build instructions and [provenance](./integrations/vscode/PROVENANCE.md). Source only: the reviewed Windows GUI uses the v0.1.5 bridge, and any newly packaged VSIX requires separate verification.
 
 ## What you get
 

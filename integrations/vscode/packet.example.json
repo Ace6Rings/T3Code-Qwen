@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "taskId": "synthetic-example",
+  "base": "baseline-fixture",
+  "scope": "Only the provided text. No files, tools or external changes.",
+  "goal": "Return the correction to a harmless arithmetic expression.",
+  "contract": "The intended expression returns x+1 for integer x, but current text is x-1.",
+  "deliver": "One replacement expression.",
+  "acceptance": "Parent independently evaluates it for 0 and 4.",
+  "stop": "Return a blocker if the contract is insufficient.",
+  "contextTokens": 4096,
+  "maxOutputTokens": 128,
+  "inputEstimate": 1024
+}

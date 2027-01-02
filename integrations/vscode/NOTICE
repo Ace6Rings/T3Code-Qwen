@@ -1,0 +1,7 @@
+T3 Code Local Bridge for the Ace6Rings project
+
+Original local VS Code bridge contributions: Ace6Rings project contributors, MIT (see LICENSE).
+
+This is an unofficial local extension for the T3 Code derivative. The upstream T3 Code source repository retains its MIT license and copyright notice: Copyright (c) 2026 T3 Tools Inc. The complete upstream license remains at the T3 derivative repository root. No affiliation or endorsement is implied.
+
+The extension uses the public VS Code extension API and Node built-in modules; no third-party runtime package is bundled as part of this source integration.

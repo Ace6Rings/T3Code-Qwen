@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "url": "http://127.0.0.1:0/v1/chat/completions",
+  "model": "qwenpool/swift-iq3",
+  "limits": {
+    "inputUnits": 4096,
+    "outputTokens": 192,
+    "contextTokens": 65536
+  },
+  "timeoutMs": 740000
+}
+

@@ -65,5 +65,7 @@ fi
 cd "$repo"; installArgs=(--filter '@t3tools/desktop...' --filter 't3...' --filter '@t3tools/monorepo' --filter '@t3tools/scripts...' install --frozen-lockfile --ignore-scripts --store-dir "$home/store" --package-import-method=copy)
 if (( fetch )); then env -i "${baseenv[@]}" NPM_CONFIG_OFFLINE=false "$pnpm" "${installArgs[@]}"; else run "$pnpm" "${installArgs[@]}" --offline; fi
 run "$node" "$repo/node_modules/vite-plus/bin/vp" run --filter @t3tools/desktop build:bundle
+run "$node" "$repo/apps/desktop/scripts/check-main-preload.mjs"
+run "$node" --test "$repo/apps/desktop/scripts/check-backend-port.mjs"
 if (( monitor )); then rustenv=("${baseenv[@]}" "PATH=$rustRoot/bin:/usr/bin:/bin" "CARGO_HOME=$home/cargo" "CARGO_REGISTRIES_CRATES_IO_PROTOCOL=sparse" "RUSTC=$rustc" "CARGO_TARGET_DIR=$repo/native/resource-monitor/target"); if (( fetch )); then env -i "${rustenv[@]}" "$cargo" fetch --locked --target x86_64-unknown-linux-gnu --manifest-path native/resource-monitor/Cargo.toml; fi; env -i "${rustenv[@]}" CARGO_NET_OFFLINE=true "$cargo" build --offline --locked --release --target x86_64-unknown-linux-gnu --manifest-path native/resource-monitor/Cargo.toml; fi
 checksha "$repo/pnpm-lock.yaml" 5fde457ebf1aec0a8ffcf6c55d2acedd7e3020fafd1f4b0938a27c5eccfa59ee; echo 'Source bundle built. No Electron installer or model/provider launched. Linux runtime is not qualified.'

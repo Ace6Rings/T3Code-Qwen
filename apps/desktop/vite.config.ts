@@ -1,5 +1,6 @@
 import "vite-plus/test/config";
 import * as NodeOS from "node:os";
+import { fileURLToPath } from "node:url";
 
 import type { DesktopBridge } from "@t3tools/contracts/ipc";
 import { defaultInclude, defineConfig } from "vite-plus";
@@ -184,6 +185,31 @@ export default defineConfig({
       outExtensions: () => ({ js: ".cjs" }),
       define: publicConfigDefine,
       entry: ["src/preload.ts"],
+      // Node resolves the public package export even when Rolldown cannot follow the
+      // deeply nested pnpm package path on Windows. Never leave a package require in
+      // a sandboxed Electron preload; it would abort before exposing desktopBridge.
+      plugins: [{
+        name: "t3code:resolve-clerk-preload",
+        resolveId(id) {
+          if (id === "@clerk/electron/preload") {
+            return fileURLToPath(import.meta.resolve(id));
+          }
+          return null;
+        },
+        generateBundle(_options, bundle) {
+          const chunks = Object.values(bundle).filter((entry) => entry.type === "chunk");
+          if (chunks.length !== 1) this.error("Sandboxed main preload must be one chunk.");
+          for (const chunk of Object.values(bundle)) {
+            if (chunk.type !== "chunk") continue;
+            const unsupported = [...chunk.imports, ...chunk.dynamicImports].filter(
+              (id) => id !== "electron",
+            );
+            if (unsupported.length > 0) {
+              this.error(`Sandboxed main preload has unsupported imports: ${unsupported.join(", ")}`);
+            }
+          }
+        },
+      }],
       deps: {
         // Sandboxed preloads cannot resolve imports inside ASAR; bundle Clerk's bridge.
         alwaysBundle: (id) => id === "@clerk/electron" || id.startsWith("@clerk/electron/"),

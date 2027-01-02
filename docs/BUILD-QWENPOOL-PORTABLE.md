@@ -1,6 +1,29 @@
 # Build the QwenPool T3 derivative from a shell
 
-Use a fresh trusted isolated checkout and an owner-only private build parent/cache. Do not share writable toolchain or cache directories. These entrypoints build web/server/desktop **source bundles**, not an automatically installed or launched application. Windows has an actual tested source-bundle and portable-package history; the new Windows prerequisite CheckOnly was verified with the exact native toolchain. The Linux x86-64 CheckOnly passed on a native Linux host with exact pinned archives and the privacy-modified lock; five negative fixtures confirmed refusal without invalid path writes. Full Linux dependency installation, source bundle build, runtime and installer remain unqualified.
+Use a fresh trusted isolated checkout and an owner-only private build parent/cache. Do not share writable toolchain or cache directories. These entrypoints build web/server/desktop **source bundles**, not an automatically installed or launched application. Windows has an actual tested source-bundle and portable-package history; the new Windows prerequisite CheckOnly was verified with the exact native toolchain. The previous underlying Linux x86-64 CheckOnly passed on a native Linux host with exact pinned archives and the privacy-modified lock; five negative fixtures confirmed refusal without invalid path writes. The new root bootstrap passed shell syntax/help checks on Windows Git Bash only. Full native Linux bootstrap, dependency installation, source bundle build, runtime and installer remain unqualified.
+
+
+## Quick start (new bootstrap)
+
+Windows x64 from a **fresh checkout** in a short, private local path (e.g. C:\src\T3Code-Qwen), without administrator rights:
+
+    build.cmd -Fetch
+
+Linux x86-64, again from a fresh checkout:
+
+    bash build.sh --fetch
+
+This is a **source-bundle build**, not an installer. The first run makes a separate sibling `<checkout>.local-build` cache, fetches Node and native pnpm from the official pinned URLs, verifies the same archive hashes and extracted tool identities as the manual workflow below, and invokes the existing isolated frozen-lock builder. Dependencies are fetched only when `-Fetch` / `--fetch` is explicitly present; lifecycle scripts remain disabled. It never installs global tools, changes system policies, starts Electron or a provider, or loads an AI model.
+
+Use `build.cmd -CheckOnly -Fetch` or `bash build.sh --check-only --fetch` to download and verify only the pinned tool prerequisites without installing application dependencies or building the app. On later runs, omit the fetch flag for offline/cache-only operation. A missing tool archive or uncached dependency is an error rather than a network fallback. If you already have the official archives listed below, pass `-ToolArchiveDir C:\Verified` or `--tool-archive-dir /verified`; those directories are read-only to the bootstrap. An optional separate canonical `-WorkDir` / `--work-dir` controls where the private local cache lives. Do not share writable cache directories.
+
+Successful builds require all three output directories to contain files and run the exact emitted production main-preload regression checker. A source build receipt in the private work directory records the lock, tool versions, Git commit when present, tracked dirty/untracked presence, output locations, and SHA-256 of four critical emitted files. A dirty or untracked receipt is not a release qualification. On Windows the bootstrap checks current account ownership and refuses cache DACL grants outside that account, LocalSystem, Administrators and inherit-only Creator Owner; it does not change permissions. On Linux it checks 0700 and current ownership. The source bundle is not a distributable Electron package; packaged artifacts require independent licensing, native startup, protocol and platform checks.
+
+If Windows checkout reports filename-too-long errors, use a new short directory with a per-checkout Git setting, for example:
+
+    git -c core.longpaths=true clone https://github.com/Ace6Rings/T3Code-Qwen.git C:\src\T3Code-Qwen
+
+The command requires an existing writable parent. Short paths also avoid packaging-tool template limits on Windows; upstream NSIS packaging and Linux AppImage remain separately qualified. No global Git configuration is modified. If a cache marker points to another checkout or a hash differs, choose a fresh private work directory; do not delete a shared directory or disable the checks. PowerShell 7 must already be installed from Microsoft. Linux requires trusted OS shell/archive/hash tools and curl only for explicit fetch; the default work directory is created mode 0700. Do not bypass OS security to make an unsigned desktop build start. If dependency fetching fails, check network access to the official registry and retry with the same frozen lock; don't replace the lock or disable integrity verification.
 
 ## Verified prerequisites
 
