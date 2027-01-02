@@ -1,5 +1,7 @@
 # T3 Code for VS Code (0.1.5 review candidate)
 
+The original local Ace6Rings bridge contributions are MIT-licensed; see [LICENSE](./LICENSE) and [provenance](./PROVENANCE.md). The existing upstream T3 MIT notice remains in the repository root. Isolated Windows VS Code GUI qualification verified the status bar and actual secondary sidebar, no-workspace refresh guidance and disabled send; the optional real provider/manual caller remains a separate qualification.
+
 ## Start here (Windows)
 
 The native view container ID is corrected to meet VS Code contribution schema rules after the 0.1.4 isolated GUI audit.
@@ -45,6 +47,10 @@ Daily timeout is bounded at 740 seconds, covering owner review (120 s), run (600
 `qwenpool-leaf.cjs` is the same one-shot text helper used by the optional manual UI. The exact daily endpoint is hardcoded (owner config must match) and the alias is `qwenpool/swift-iq3`; non-streaming. The owner must explicitly configure the separately approved local helper process's fixed config path and inject the scoped credential through a trusted private process-secret mechanism. Do not embed credentials in argv, prompts, code, settings, or files. No automatic reading of existing T3 provider credentials. If a secure operator-provisioned injection method is unavailable, block. Use the separately qualified local-text-caller skill documentation; it is not bundled here.
 
 The helper's config lives at `~/.qwenpool/t3-caller/config.json` only; example intentionally uses invalid port 0. It checks POSIX private ownership/mode; Windows ACL qualification remains an explicit operator responsibility. The encrypted VS Code credential doesn't prove listener identity: owner must verify their expected loopback service; same-account malicious processes are not isolated by this design. No public deployment or cross-host exposure enabled.
+
+## Build an optional local VSIX
+
+From this integration directory, first run the four source test files with Node 26.15.1: `node --test test/bridge.test.js test/qwenpool-daily-ui.test.js test/qwenpool-leaf.test.cjs test/view.test.js`. No provider or model is needed. To package for local Windows x64 use a verified Microsoft-published `@vscode/vsce` 4.1.1 toolchain. The reviewed package was produced with `vsce package --no-dependencies --target win32-x64 --out <private-output.vsix>`; keep the output outside this source checkout. This command does not install the extension. Do not use an unpinned downloader. The new license metadata is source-only; a fresh package would require its own digest and distribution check.
 
 ## Tests
 

@@ -35,7 +35,7 @@ This derivative adds opt-in local QwenPool workflows alongside upstream T3 Code.
 
 Automatic first-party T3 analytics and telemetry exporters are disabled in this derivative. Local operational diagnostics remain. Third-party coding providers, SDKs and optional user-selected network services are not covered by that privacy change. The local caller is disabled by default, and no model or remote access is enabled by a build.
 
-For the optional [VS Code bridge review candidate](./integrations/vscode/README.md), see its [provenance and redistribution status](./integrations/vscode/PROVENANCE.md).
+For the optional [MIT-licensed VS Code bridge](./integrations/vscode/README.md), see local build instructions and [provenance](./integrations/vscode/PROVENANCE.md). Source only: the reviewed Windows GUI uses the v0.1.5 bridge, and any newly packaged VSIX requires separate verification.
 
 ## What you get
 

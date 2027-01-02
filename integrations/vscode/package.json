@@ -4,6 +4,7 @@
   "description": "Open local T3 Code QwenPool conversations from the VS Code status bar or sidebar.",
   "version": "0.1.5",
   "publisher": "ace6rings-local",
+  "license": "MIT",
   "engines": {
     "vscode": "^1.106.0"
   },
