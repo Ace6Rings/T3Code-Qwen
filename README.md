@@ -35,6 +35,8 @@ This derivative adds opt-in local QwenPool workflows alongside upstream T3 Code.
 
 Automatic first-party T3 analytics and telemetry exporters are disabled in this derivative. Local operational diagnostics remain. Third-party coding providers, SDKs and optional user-selected network services are not covered by that privacy change. The local caller is disabled by default, and no model or remote access is enabled by a build.
 
+For the optional [VS Code bridge review candidate](./integrations/vscode/README.md), see its [provenance and redistribution status](./integrations/vscode/PROVENANCE.md).
+
 ## What you get
 
 - **Your subscriptions.** T3 Code does not resell tokens. It drives the agents you are already signed in to.

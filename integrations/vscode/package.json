@@ -1,0 +1,137 @@
+{
+  "name": "t3code-local-bridge",
+  "displayName": "T3 Code Local Bridge",
+  "description": "Open local T3 Code QwenPool conversations from the VS Code status bar or sidebar.",
+  "version": "0.1.5",
+  "publisher": "ace6rings-local",
+  "engines": {
+    "vscode": "^1.106.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "main": "./extension.js",
+  "extensionKind": [
+    "ui"
+  ],
+  "activationEvents": [
+    "onStartupFinished",
+    "onView:t3local.chatView",
+    "onCommand:t3local.chat",
+    "onCommand:t3local.qwenpool.configure",
+    "onCommand:t3local.qwenpool.estimate",
+    "onCommand:t3local.qwenpool.submit",
+    "onCommand:t3local.qwenpool.acknowledge",
+    "onCommand:t3local.qwenpool.forget"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    },
+    "virtualWorkspaces": {
+      "supported": false
+    }
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "t3local.chat",
+        "title": "T3 Code: Chat in Current Project",
+        "icon": "$(comment-discussion)"
+      },
+      {
+        "command": "t3local.new",
+        "title": "T3 Code: New Conversation",
+        "icon": "$(add)"
+      },
+      {
+        "command": "t3local.refresh",
+        "title": "T3 Code: Refresh Connection",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "t3local.open",
+        "title": "T3 Code: Open in T3",
+        "icon": "$(link-external)"
+      },
+      {
+        "command": "t3local.chooseProject",
+        "title": "T3 Code: Choose Workspace Folder",
+        "icon": "$(folder)"
+      },
+      {
+        "command": "t3local.qwenpool.configure",
+        "title": "QwenPool Scoped Pilot: Configure Local Caller"
+      },
+      {
+        "command": "t3local.qwenpool.estimate",
+        "title": "QwenPool Scoped Pilot: Estimate Selected Leaf Packet"
+      },
+      {
+        "command": "t3local.qwenpool.submit",
+        "title": "QwenPool Scoped Pilot: Submit Selected Scoped Leaf"
+      },
+      {
+        "command": "t3local.qwenpool.acknowledge",
+        "title": "QwenPool Scoped Pilot: Acknowledge Checked Owner Records"
+      },
+      {
+        "command": "t3local.qwenpool.forget",
+        "title": "QwenPool Scoped Pilot: Forget Local Caller Credential"
+      }
+    ],
+    "viewsContainers": {
+      "secondarySidebar": [
+        {
+          "id": "t3local-container",
+          "title": "T3 Code",
+          "icon": "$(comment-discussion)"
+        }
+      ]
+    },
+    "views": {
+      "t3local-container": [
+        {
+          "id": "t3local.chatView",
+          "name": "T3 Code",
+          "type": "webview",
+          "icon": "$(comment-discussion)",
+          "contextualTitle": "T3 Code"
+        }
+      ]
+    },
+    "menus": {
+      "view/title": [
+        {
+          "command": "t3local.new",
+          "when": "view == t3local.chatView",
+          "group": "navigation@1"
+        },
+        {
+          "command": "t3local.refresh",
+          "when": "view == t3local.chatView",
+          "group": "navigation@2"
+        },
+        {
+          "command": "t3local.open",
+          "when": "view == t3local.chatView",
+          "group": "navigation@3"
+        },
+        {
+          "command": "t3local.chooseProject",
+          "when": "view == t3local.chatView",
+          "group": "2_t3@1"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "test": "node --test",
+    "package:vsix": "vsce package --no-dependencies"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Ace6Rings/T3Code-Qwen.git",
+    "directory": "integrations/vscode"
+  }
+}
