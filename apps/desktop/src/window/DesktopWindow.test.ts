@@ -219,6 +219,7 @@ const layerDesktopServerExposure = Layer.succeed(DesktopServerExposure.DesktopSe
     tailscaleServeEnabled: false,
     tailscaleServePort: 443,
   }),
+  startupMode: Effect.succeed("local-only" as const),
   configureFromSettings: () => Effect.die("unexpected configureFromSettings"),
   setMode: () => Effect.die("unexpected setMode"),
   setTailscaleServeEnabled: () => Effect.die("unexpected setTailscaleServeEnabled"),

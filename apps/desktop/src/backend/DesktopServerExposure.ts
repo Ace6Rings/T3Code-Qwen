@@ -282,6 +282,7 @@ export class DesktopServerExposure extends Context.Service<
   {
     readonly getState: Effect.Effect<DesktopServerExposureState>;
     readonly backendConfig: Effect.Effect<DesktopServerExposureBackendConfig>;
+    readonly startupMode: Effect.Effect<DesktopServerExposureMode>;
     readonly configureFromSettings: (input: {
       readonly port: number;
     }) => Effect.Effect<DesktopServerExposureState>;
@@ -505,6 +506,9 @@ export const make = Effect.gen(function* () {
     Effect.map(toContractState),
   );
   const backendConfig = Ref.get(stateRef).pipe(Effect.map(toBackendConfig));
+  const startupMode = desktopSettings.get.pipe(
+    Effect.map((settings) => withinPolicy(settings).serverExposureMode),
+  );
 
   const configureFromSettings = Effect.fn("desktop.serverExposure.configureFromSettings")(
     function* ({ port }: { readonly port: number }) {
@@ -635,6 +639,7 @@ export const make = Effect.gen(function* () {
   return DesktopServerExposure.of({
     getState,
     backendConfig,
+    startupMode,
     configureFromSettings,
     setMode,
     setTailscaleServeEnabled,

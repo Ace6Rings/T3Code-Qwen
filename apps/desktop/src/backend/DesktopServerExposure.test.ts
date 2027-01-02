@@ -160,7 +160,9 @@ describe("DesktopServerExposure", () => {
       Effect.gen(function* () {
         const serverExposure = yield* DesktopServerExposure.DesktopServerExposure;
         const settings = yield* DesktopAppSettings.DesktopAppSettings;
+        assert.equal(yield* serverExposure.startupMode, "local-only");
         yield* settings.setServerExposureMode("network-accessible");
+        assert.equal(yield* serverExposure.startupMode, "network-accessible");
         yield* serverExposure.configureFromSettings({ port: 4173 });
         assert.equal((yield* serverExposure.backendConfig).bindHost, "0.0.0.0");
 
@@ -181,6 +183,7 @@ describe("DesktopServerExposure", () => {
         const settings = yield* DesktopAppSettings.DesktopAppSettings;
         yield* settings.setServerExposureMode("network-accessible");
         yield* settings.setTailscaleServe({ enabled: true, port: Option.none() });
+        assert.equal(yield* serverExposure.startupMode, "local-only");
 
         const state = yield* serverExposure.configureFromSettings({ port: 4173 });
         assert.equal(state.mode, "local-only");
